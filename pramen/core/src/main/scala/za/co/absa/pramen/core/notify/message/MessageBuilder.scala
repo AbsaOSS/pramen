@@ -31,6 +31,7 @@ trait MessageBuilder {
   def withUnformattedText(text: String): MessageBuilder
   def withHtmlText(html: String): MessageBuilder
   def withRawParagraph(text: String): MessageBuilder
+  def withCustomStyle(cssContents: String): MessageBuilder
 
   def renderBody: String
 }

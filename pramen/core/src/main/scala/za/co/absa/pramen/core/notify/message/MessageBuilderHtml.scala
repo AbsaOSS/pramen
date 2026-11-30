@@ -25,10 +25,9 @@ import za.co.absa.pramen.core.utils.{ConfigUtils, ResourceUtils}
 import za.co.absa.pramen.core.utils.StringUtils.{renderThreadDumps, renderThrowable}
 
 import scala.collection.mutable.ListBuffer
-import scala.compat.Platform.EOL
 
 class MessageBuilderHtml(conf: Config) extends MessageBuilder {
-  private val style = ResourceUtils.getResourceString("/email_template/style.css")
+  private var style = ResourceUtils.getResourceString("/email_template/style.css")
   private val maxExceptionLength = ConfigUtils.getOptionInt(conf, NOTIFICATION_EXCEPTION_MAX_LENGTH_KEY)
   private val body = new ListBuffer[String]
 
@@ -46,12 +45,12 @@ class MessageBuilderHtml(conf: Config) extends MessageBuilder {
   }
 
   override def withUnorderedList(items: Seq[Paragraph]): MessageBuilderHtml = {
-    body += s"<ul>${items.map(renderListItem).mkString(EOL)}</ul>$EOL"
+    body += s"<ul>${items.map(renderListItem).mkString("\n")}</ul>\n"
     this
   }
 
   override def withOrderedList(items: Seq[Paragraph]): MessageBuilder = {
-    body += s"<ol>${items.map(renderListItem).mkString(EOL)}</ol>$EOL"
+    body += s"<ol>${items.map(renderListItem).mkString("\n")}</ol>\n"
     this
   }
 
@@ -84,22 +83,27 @@ class MessageBuilderHtml(conf: Config) extends MessageBuilder {
   }
 
   override def withUnformattedText(text: String): MessageBuilderHtml = {
-    body += s"<pre>$text</pre>$EOL"
+    body += s"<pre>$text</pre>\n"
     this
   }
 
   override def withHtmlText(html: String): MessageBuilderHtml = {
-    body += s"$html$EOL"
+    body += s"$html\n"
     this
   }
 
   override def withRawParagraph(text: String): MessageBuilderHtml = {
-    body += s"""<p>$text</p>$EOL"""
+    body += s"""<p>$text</p>\n"""
+    this
+  }
+
+  override def withCustomStyle(cssContents: String): MessageBuilderHtml = {
+    style = cssContents
     this
   }
 
   override def renderBody: String = {
-    s"<html>$EOL<head>$EOL<style>$EOL$style$EOL</style>$EOL<body>${body.mkString(EOL)}$EOL</body>$EOL</html>"
+    s"<html>\n<head>\n<style>\n$style\n</style>\n<body>${body.mkString("\n")}\n</body>\n</html>"
   }
 
   private def renderTextElement(te: TextElement): String = {
@@ -118,7 +122,7 @@ class MessageBuilderHtml(conf: Config) extends MessageBuilder {
   private def renderParagraph(text: Seq[TextElement]): String = {
     val paragraphText = text.map(renderTextElement).mkString
 
-    s"<p>$paragraphText</p>$EOL"
+    s"<p>$paragraphText</p>\n"
   }
 
   private def renderListItem(p: Paragraph): String = {

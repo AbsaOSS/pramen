@@ -440,7 +440,7 @@ abstract class TaskRunnerBase(conf: Config,
           SaveResult(MetaTableStats(Option(dfTransformed.count()), None, None))
         } else if (task.job.operation.doNotWriteOutput) {
           val recordCount = dfTransformed.count()
-          log.warn(s"The operation does not write to the output table using Pramen's mechanisms. No writes to ${task.job.outputTable.name} for ${task.infoDate} will be performed.")
+          log.info(s"The operation does not write to the output table using Pramen's mechanisms. No writes to ${task.job.outputTable.name} for ${task.infoDate} will be performed.")
           bookkeeper.setRecordCount(task.job.outputTable.name, task.infoDate, validationResult.inputRecordsCount.getOrElse(recordCount), recordCount, None, started.getEpochSecond, Instant.now().getEpochSecond, isTransient)
           SaveResult(MetaTableStats(Option(recordCount), None, None))
         } else {
