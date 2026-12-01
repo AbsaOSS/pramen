@@ -3188,7 +3188,7 @@ Alternatively, you can use command line to run bulk loads without changing the c
 
 ### Using inner partitions
 > [!NOTE]
->  This is for Parquet only
+>  This is for Parquet and Raw only
 
 By default tables in the metastore are partitioned by `pramen_info_date` (or a renamed version of this column). But for compatibility
 with legacy systems it is possible to add additional inner partitions, e.g. `encealdus_info_versions`. In this case inner partition

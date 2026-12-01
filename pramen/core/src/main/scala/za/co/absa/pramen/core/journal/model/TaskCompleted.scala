@@ -45,7 +45,8 @@ case class TaskCompleted(
                           environmentName: Option[String],
                           tenant: Option[String],
                           country: Option[String],
-                          batchId: Long
+                          batchId: Long,
+                          additionalPartitions: String
                         )
 
 object TaskCompleted {
@@ -88,7 +89,8 @@ object TaskCompleted {
       Option(pipelineInfo.environment),
       pipelineInfo.tenant,
       pipelineInfo.country,
-      pipelineInfo.batchId
+      pipelineInfo.batchId,
+      task.job.outputTable.additionalPartitions
     )
   }
 }

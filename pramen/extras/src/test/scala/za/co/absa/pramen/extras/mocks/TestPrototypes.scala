@@ -36,6 +36,7 @@ object TestPrototypes {
     "pramen_info_date",
     "yyyy-MM-dd",
     partitionScheme = PartitionScheme.PartitionByDay,
+    "",
     "pramen_batchid",
     None,
     None,

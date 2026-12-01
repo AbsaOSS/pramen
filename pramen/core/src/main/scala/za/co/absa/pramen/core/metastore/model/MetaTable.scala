@@ -147,11 +147,15 @@ object MetaTable {
     val infoDateFormat = infoDateOverride.dateFormat.getOrElse(defaultInfoDateFormat)
     val infoDateExpressionOpt = infoDateOverride.expression
     val partitionScheme = infoDateOverride.partitionScheme.getOrElse(defaultPartitionScheme)
-    val additionalPartitions = ConfigUtils.getOptionString(conf, ADDITIONAL_PARTITIONS_KEY).getOrElse("")
+    val additionalPartitions = ConfigUtils.getOptionString(conf, ADDITIONAL_PARTITIONS_KEY).map(_.trim).getOrElse("")
     val startDate = infoDateOverride.startDate.getOrElse(defaultStartDate)
     val backfillDays = ConfigUtils.getOptionInt(conf, BACKFILL_DAYS_KEY).getOrElse(defaultBackfillDays)
     val trackDays = ConfigUtils.getOptionInt(conf, TRACK_DAYS_KEY).getOrElse(defaultTrackDays)
     val trackDaysExplicitlySet = conf.hasPath(TRACK_DAYS_KEY)
+
+    if (additionalPartitions.contains(" ")) {
+      throw new IllegalArgumentException(s"The 'additional.partitions' options must not contain spaces. Got '$additionalPartitions'.")
+    }
 
     val formats = Try {
       DataFormatParser.formatsFromConfig(conf, appConf)

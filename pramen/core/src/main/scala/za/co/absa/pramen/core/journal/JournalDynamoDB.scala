@@ -214,7 +214,8 @@ class JournalDynamoDB private (
           environmentName = getS(JournalDynamoDB.ATTR_ENVIRONMENT_NAME),
           tenant = getS(JournalDynamoDB.ATTR_TENANT),
           country = getS(JournalDynamoDB.ATTR_COUNTRY),
-          batchId = getN(JournalDynamoDB.ATTR_BATCH_ID).getOrElse(0L)
+          batchId = getN(JournalDynamoDB.ATTR_BATCH_ID).getOrElse(0L),
+          additionalPartitions = getS(JournalDynamoDB.ATTR_ADDITIONAL_PARTITIONS).getOrElse(""),
         )
       }.toSeq
     } catch {
@@ -405,6 +406,7 @@ object JournalDynamoDB {
   val ATTR_TENANT = "tenant"
   val ATTR_COUNTRY = "country"
   val ATTR_BATCH_ID = "batchid"
+  val ATTR_ADDITIONAL_PARTITIONS = "additional_partitions"
 
   /**
     * Builder for creating JournalDynamoDB instances.

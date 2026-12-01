@@ -44,8 +44,8 @@ class AdditionalPartitionLongSuite extends AnyWordSpec with BeforeAndAfterAll wi
 
 
   "A pipeline with additional partition" should {
-    "support input.table setting" in {
-      withTempDirectory("jdbc_native_test") { tempDir =>
+    "support additional partitions" in {
+      withTempDirectory("jdbc_partitions_test") { tempDir =>
         val table1BasePath = new Path(tempDir, "table1")
         val table2BasePath = new Path(tempDir, "table2")
         val table1Path = new Path(new Path(new Path(new Path(table1BasePath, s"pramen_info_date=$infoDate"), "enceladus_info_version=1"), "country=za"), "stage=10")

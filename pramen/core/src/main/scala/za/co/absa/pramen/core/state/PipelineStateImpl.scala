@@ -378,6 +378,7 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
         country,
         runtimeConfig.runDate.toString,
         runtimeConfig.runDateTo.map(_.toString),
+        getAdditionalPartitions,
         startedInstant.getEpochSecond,
         finishedInstant.getOrElse(Instant.now()).getEpochSecond,
         numberOfExecutorsMin,
@@ -395,6 +396,15 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
       )
 
       journal.addPipelineEntry(execution)
+    }
+  }
+
+  private def getAdditionalPartitions: Option[String] = {
+    val nonEmptyAdditionalPartitions = taskResults.map(_.taskDef.outputTable.additionalPartitions).filter(_.nonEmpty)
+    if (nonEmptyAdditionalPartitions.isEmpty) {
+      None
+    } else {
+      nonEmptyAdditionalPartitions.sortBy(s => -s.length).headOption
     }
   }
 

@@ -89,7 +89,8 @@ class JournalHadoopCsv(journalPath: String)
         environmentName = v.environmentName,
         tenant = v.tenant,
         country = v.country,
-        batchId = v.batchId.getOrElse(0L)
+        batchId = v.batchId.getOrElse(0L),
+        additionalPartitions = v.additionalPartitions.getOrElse("")
       ))
   }
 
@@ -132,6 +133,7 @@ class JournalHadoopCsv(journalPath: String)
       t.tenant.getOrElse("") ::
       t.country.getOrElse("") ::
       t.batchId ::
+      t.additionalPartitions ::
       Nil
     record.mkString("", s"$separator", "\n")
   }

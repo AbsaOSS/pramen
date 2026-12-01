@@ -148,6 +148,11 @@ class PramenDb(val jdbcConfig: JdbcConfig,
     if (dbVersion < 13) {
       initTable(bulkLoadStateTable.records.schema)
     }
+
+    if (0 < dbVersion && dbVersion < 14) {
+      addColumn(journalTable.records.baseTableRow.tableName, "additional_partitions", "varchar(255)")
+      addColumn(executionsTable.records.baseTableRow.tableName, "additional_partitions", "varchar(255)")
+    }
   }
 
   private def initTable(schema: slickProfile.SchemaDescription): Unit = {
@@ -224,7 +229,7 @@ object PramenDb {
   private val log = LoggerFactory.getLogger(this.getClass.getName.stripSuffix("$"))
   private val conf = Pramen.getConfig
 
-  val MODEL_VERSION = 13
+  val MODEL_VERSION = 14
   val DEFAULT_RETRIES: Int = conf.getInt("pramen.internal.connection.retries.default")
   val BACKOFF_MIN_MS: Int = conf.getInt("pramen.internal.connection.backoff.min.ms")
   val BACKOFF_MAX_MS: Int = conf.getInt("pramen.internal.connection.backoff.max.ms")

@@ -44,7 +44,8 @@ object TaskCompletedFactory {
                        environmentName: Option[String] = Some("DEV"),
                        tenant: Option[String] = Some("Dummy tenant"),
                        country: Option[String] = Some("noname"),
-                       batchId: Long = 123L): TaskCompleted = {
+                       batchId: Long = 123L,
+                       additionalPartitions: String = ""): TaskCompleted = {
     model.TaskCompleted(
       jobName,
       tableName,
@@ -67,7 +68,8 @@ object TaskCompletedFactory {
       environmentName,
       tenant,
       country,
-      batchId
+      batchId,
+      additionalPartitions
     )
   }
 
