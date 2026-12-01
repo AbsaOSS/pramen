@@ -560,20 +560,33 @@ object SparkUtils {
   /**
     * Constructs a partition path based on the provided information date, column name, date format, and base path.
     *
-    * @param infoDate       The information date used to generate the partition path.
-    * @param infoDateColumn The name of the column that represents the information date.
-    * @param infoDateFormat The date format of the information date, used for formatting.
-    * @param basePath       The base path to which the partition path will be appended.
+    * @param infoDate             The information date used to generate the partition path.
+    * @param infoDateColumn       The name of the column that represents the information date.
+    * @param infoDateFormat       The date format of the information date, used for formatting.
+    * @param basePath             The base path to which the partition path will be appended.
+    * @param additionalPartitions Optional additional inner partitions.
     * @return The constructed partition path as a Path object.
     */
   def getPartitionPath(infoDate: LocalDate,
                        infoDateColumn: String,
                        infoDateFormat: String,
-                       basePath: String): Path = {
+                       basePath: String,
+                       additionalPartitions: String = ""): Path = {
     val dateFormatter = DateTimeFormatter.ofPattern(infoDateFormat)
 
     val partition = s"$infoDateColumn=${dateFormatter.format(infoDate)}"
-    new Path(basePath, partition)
+
+    val withInnerPartitions = if (additionalPartitions.nonEmpty) {
+      if (additionalPartitions.startsWith("/")) {
+        s"$partition$additionalPartitions"
+      } else {
+        s"$partition/$additionalPartitions"
+      }
+    } else {
+      partition
+    }
+
+    new Path(basePath, withInnerPartitions)
   }
 
   /**

@@ -39,6 +39,7 @@ import scala.util.{Failure, Success, Try}
   * @param infoDateColumn         The name of the column that contains the information date (partitioned by).
   * @param infoDateFormat         The format of the information date.
   * @param partitionScheme        Specifies how the table should be partitioned (for Delta Lake only at the moment).
+  * @param additionalPartitions   Additional inner partitions to use when writing output.
   * @param batchIdColumn          The name of the column that contains the batch id.
   * @param hiveConfig             The effective Hive configuration to use for Hive operations.
   * @param hiveTable              The name of the Hive table.
@@ -60,6 +61,7 @@ case class MetaTable(
                       infoDateColumn: String,
                       infoDateFormat: String,
                       partitionScheme: PartitionScheme,
+                      additionalPartitions: String,
                       batchIdColumn: String,
                       hiveConfig: HiveConfig,
                       hiveTable: Option[String],
@@ -94,6 +96,7 @@ object MetaTable {
   val TABLE_HIVE_CONFIG_PREFIX = "hive"
   val DEFAULT_HIVE_CONFIG_PREFIX = "pramen.hive"
   val SPARK_CONFIG_PREFIX = "spark.conf"
+  val ADDITIONAL_PARTITIONS_KEY = "additional.partitions"
   val BATCH_ID_COLUMN_KEY = "batchid.column"
   val DEFAULT_BATCH_ID_COLUMN_KEY = "pramen.batchid.column.default"
   val DEFAULT_BATCH_ID_COLUMN_NAME = "pramen_batchid"
@@ -144,6 +147,7 @@ object MetaTable {
     val infoDateFormat = infoDateOverride.dateFormat.getOrElse(defaultInfoDateFormat)
     val infoDateExpressionOpt = infoDateOverride.expression
     val partitionScheme = infoDateOverride.partitionScheme.getOrElse(defaultPartitionScheme)
+    val additionalPartitions = ConfigUtils.getOptionString(conf, ADDITIONAL_PARTITIONS_KEY).getOrElse("")
     val startDate = infoDateOverride.startDate.getOrElse(defaultStartDate)
     val backfillDays = ConfigUtils.getOptionInt(conf, BACKFILL_DAYS_KEY).getOrElse(defaultBackfillDays)
     val trackDays = ConfigUtils.getOptionInt(conf, TRACK_DAYS_KEY).getOrElse(defaultTrackDays)
@@ -187,6 +191,7 @@ object MetaTable {
       infoDateColumn,
       infoDateFormat,
       partitionScheme,
+      additionalPartitions,
       batchIdColumn,
       hiveConfig,
       hiveTable,
@@ -235,6 +240,7 @@ object MetaTable {
       infoDateColumn = "",
       infoDateFormat = "",
       partitionScheme = PartitionScheme.NotPartitioned,
+      additionalPartitions = "",
       batchIdColumn = "",
       hiveConfig = HiveConfig.getNullConfig,
       hiveTable = None,
@@ -261,6 +267,7 @@ object MetaTable {
       table.infoDateColumn,
       table.infoDateFormat,
       table.partitionScheme,
+      table.additionalPartitions,
       table.batchIdColumn,
       table.hiveTable,
       table.hivePath,
