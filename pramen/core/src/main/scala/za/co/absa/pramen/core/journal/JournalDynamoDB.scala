@@ -98,6 +98,7 @@ class JournalDynamoDB private (
 
     itemBuilder += (JournalDynamoDB.ATTR_STARTED_AT -> AttributeValue.builder().n(entry.startedAt.toString).build())
     itemBuilder += (JournalDynamoDB.ATTR_STATUS -> AttributeValue.builder().s(entry.status).build())
+    itemBuilder += (JournalDynamoDB.ATTR_ADDITIONAL_PARTITIONS -> AttributeValue.builder().s(entry.additionalPartitions).build())
 
     truncatedFailureReason.foreach(v => itemBuilder += (JournalDynamoDB.ATTR_FAILURE_REASON -> AttributeValue.builder().s(v).build()))
     entry.sparkApplicationId.foreach(v => itemBuilder += (JournalDynamoDB.ATTR_SPARK_APP_ID -> AttributeValue.builder().s(v).build()))
@@ -152,6 +153,7 @@ class JournalDynamoDB private (
     execution.numberOfRecordsIngested.foreach(v => itemBuilder += (JournalDynamoDB.ATTR_EXEC_NUMBER_OR_RECORDS_INGESTED -> AttributeValue.builder().n(v.toString).build()))
     execution.maxNumberOfColumns.foreach(v => itemBuilder += (JournalDynamoDB.ATTR_EXEC_MAX_NUMBER_OF_COLUMNS -> AttributeValue.builder().n(v.toString).build()))
     execution.additionalOptions.foreach(v => itemBuilder += (JournalDynamoDB.ATTR_EXEC_ADDITIONAL_OPTIONS -> AttributeValue.builder().s(v).build()))
+    execution.additionalPartitions.foreach(v => itemBuilder += (JournalDynamoDB.ATTR_EXEC_ADDITIONAL_PARTITIONS -> AttributeValue.builder().s(v).build()))
 
     try {
       val putRequest = PutItemRequest.builder()
@@ -381,6 +383,7 @@ object JournalDynamoDB {
   val ATTR_NUMBER_OF_TASKS_COMPLETED = "number_of_tasks_completed"
   val ATTR_EXEC_NUMBER_OR_RECORDS_INGESTED = "number_of_records_ingested"
   val ATTR_EXEC_MAX_NUMBER_OF_COLUMNS = "max_number_of_columns"
+  val ATTR_EXEC_ADDITIONAL_PARTITIONS = "additional_partitions"
   val ATTR_EXEC_ADDITIONAL_OPTIONS = "additional_options"
 
   // Attribute names for journal table

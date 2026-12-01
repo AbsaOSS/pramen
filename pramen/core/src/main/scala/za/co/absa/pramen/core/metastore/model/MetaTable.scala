@@ -154,7 +154,11 @@ object MetaTable {
     val trackDaysExplicitlySet = conf.hasPath(TRACK_DAYS_KEY)
 
     if (additionalPartitions.contains(" ")) {
-      throw new IllegalArgumentException(s"The 'additional.partitions' options must not contain spaces. Got '$additionalPartitions'.")
+      throw new IllegalArgumentException(s"The 'additional.partitions' option must not contain spaces. Got '$additionalPartitions'.")
+    }
+
+    if (additionalPartitions.split("/").filter(_.nonEmpty).exists(p => p.startsWith("_") || p.startsWith("."))) {
+      throw new IllegalArgumentException(s"The 'additional.partitions' option contain hidden folders as partitions (starting with '_' or '.'). This is not supported. Got '$additionalPartitions'.")
     }
 
     val formats = Try {
