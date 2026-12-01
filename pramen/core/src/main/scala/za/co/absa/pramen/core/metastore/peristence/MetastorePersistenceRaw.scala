@@ -46,20 +46,7 @@ class MetastorePersistenceRaw(path: String,
   private val log = LoggerFactory.getLogger(this.getClass)
 
   override def loadTable(infoDateFrom: Option[LocalDate], infoDateTo: Option[LocalDate]): DataFrame = {
-    (infoDateFrom, infoDateTo) match {
-      case _ if partitionScheme == PartitionScheme.Overwrite =>
-        listOfPathsToDf(getListOfFiles)
-      case (Some(from), Some(to)) if from.isEqual(to) =>
-        listOfPathsToDf(getListOfFiles(from))
-      case (Some(from), Some(to)) =>
-        if (additionalPartitions.nonEmpty) {
-          listOfPathsToDf(getListOfFilesRangeRecursive(from, to))
-        } else {
-          listOfPathsToDf(getListOfFilesRange(from, to))
-        }
-      case _ =>
-        throw new IllegalArgumentException("Metastore 'raw' format requires info date for querying its contents.")
-    }
+    listOfPathsToDf(getLostOfFileForRun(infoDateFrom, infoDateTo))
   }
 
   override def saveTable(infoDate: LocalDate, df: DataFrame, numberOfRecordsEstimate: Option[Long]): MetaTableStats = {
@@ -113,7 +100,7 @@ class MetastorePersistenceRaw(path: String,
     }
 
     val stats = if (saveModeOpt.contains(SaveMode.Append)) {
-      val list = getListOfFilesRange(infoDate, infoDate)
+      val list = getLostOfFileForRun(Option(infoDate), Option(infoDate))
       if (list.isEmpty) {
         MetaTableStats(
           Option(processedSize),
@@ -177,6 +164,23 @@ class MetastorePersistenceRaw(path: String,
   }
 
   override def isRepartitioningSupported: Boolean = false
+
+  private def getLostOfFileForRun(infoDateFrom: Option[LocalDate], infoDateTo: Option[LocalDate]): Seq[FileStatus] = {
+    (infoDateFrom, infoDateTo) match {
+      case _ if partitionScheme == PartitionScheme.Overwrite =>
+        getListOfFiles
+      case (Some(from), Some(to)) if from.isEqual(to) =>
+        getListOfFiles(from)
+      case (Some(from), Some(to)) =>
+        if (additionalPartitions.nonEmpty) {
+          getListOfFilesRangeRecursive(from, to)
+        } else {
+          getListOfFilesRange(from, to)
+        }
+      case _ =>
+        throw new IllegalArgumentException("Metastore 'raw' format requires info date for querying its contents.")
+    }
+  }
 
   /**
     * Returns the list of files stored in the partition folders for all information dates in the given range.

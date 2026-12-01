@@ -68,8 +68,8 @@ class JournalHadoopCsv(journalPath: String)
       .as[TaskCompletedCsv]
       .collect()
       .map(v => model.TaskCompleted(
-        jobName = v.jobName,
-        tableName = v.tableName,
+        jobName = removeSeparator(v.jobName),
+        tableName = removeSeparator(v.tableName),
         periodBegin = LocalDate.parse(v.periodBegin, dateFormatter),
         periodEnd = LocalDate.parse(v.periodEnd, dateFormatter),
         informationDate = LocalDate.parse(v.informationDate, dateFormatter),
@@ -81,16 +81,16 @@ class JournalHadoopCsv(journalPath: String)
         outputSize = v.outputSize,
         startedAt = v.startedAt,
         finishedAt = v.finishedAt,
-        status = v.status,
-        failureReason = v.failureReason,
+        status = removeSeparator(v.status),
+        failureReason = v.failureReason.map(removeSeparator),
         sparkApplicationId = v.sparkApplicationId,
         pipelineId = v.pipelineId,
-        pipelineName = v.pipelineName,
-        environmentName = v.environmentName,
-        tenant = v.tenant,
-        country = v.country,
+        pipelineName = v.pipelineName.map(removeSeparator),
+        environmentName = v.environmentName.map(removeSeparator),
+        tenant = v.tenant.map(removeSeparator),
+        country = v.country.map(removeSeparator),
         batchId = v.batchId.getOrElse(0L),
-        additionalPartitions = v.additionalPartitions.getOrElse("")
+        additionalPartitions = removeSeparator(v.additionalPartitions.getOrElse(""))
       ))
   }
 
@@ -98,6 +98,11 @@ class JournalHadoopCsv(journalPath: String)
     // ToDo add the implementation for CSV
   }
 
+  private def removeSeparator(s: String): String = {
+    s.replace("|", " ")
+      .replace('\n', ' ')
+      .replace('\r', ' ')
+  }
 
   private def serializeCompletedTaskCsv(t: TaskCompleted): String = {
     val periodBegin = t.periodBegin.format(dateFormatter)

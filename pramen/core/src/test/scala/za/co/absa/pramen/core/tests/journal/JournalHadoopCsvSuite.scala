@@ -19,6 +19,7 @@ package za.co.absa.pramen.core.tests.journal
 import org.apache.hadoop.fs.Path
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.wordspec.AnyWordSpec
+import org.slf4j.LoggerFactory
 import za.co.absa.pramen.core.base.SparkTestBase
 import za.co.absa.pramen.core.fixtures.TempDirFixture
 import za.co.absa.pramen.core.journal.{Journal, JournalHadoopCsv}
@@ -28,6 +29,7 @@ class JournalHadoopCsvSuite extends AnyWordSpec with SparkTestBase with BeforeAn
   import TestCases._
   import za.co.absa.pramen.core.journal.JournalHadoopCsv._
 
+  private val log = LoggerFactory.getLogger(this.getClass.getName)
   private val fsUtils = new FsUtils(spark.sparkContext.hadoopConfiguration, "/tmp")
 
   var tmpDir: String = _
@@ -63,6 +65,8 @@ class JournalHadoopCsvSuite extends AnyWordSpec with SparkTestBase with BeforeAn
         journal.addEntry(task2)
         journal.addEntry(task3)
 
+        val csvContents = fsUtils.readFile(new Path(tmpDir, journalFileName))
+        log.debug(s"Journal CSV file contents:\n$csvContents")
 
         val entries = journal.getEntries(instant2, instant3).sortBy(_.informationDate.toString)
 
