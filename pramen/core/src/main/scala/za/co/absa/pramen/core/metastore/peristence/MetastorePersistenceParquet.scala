@@ -121,8 +121,9 @@ class MetastorePersistenceParquet(path: String,
   override def getStats(infoDate: LocalDate, onlyForCurrentBatchId: Boolean): MetaTableStats = {
     val outputDirStr = if (partitionScheme == PartitionScheme.Overwrite)
       path
-    else
-      SparkUtils.getPartitionPath(infoDate, infoDateColumn, infoDateFormat, path).toUri.toString
+    else {
+      SparkUtils.getPartitionPath(infoDate, infoDateColumn, infoDateFormat, path, additionalPartitions).toUri.toString
+    }
 
     val fsUtils = new FsUtils(spark.sparkContext.hadoopConfiguration, path)
 

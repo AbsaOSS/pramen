@@ -21,7 +21,7 @@ import org.slf4j.LoggerFactory
 import za.co.absa.pramen.api.notification._
 import za.co.absa.pramen.api.status.RunStatus._
 import za.co.absa.pramen.api.status._
-import za.co.absa.pramen.api.{FieldChange, RunMode, SchemaDifference}
+import za.co.absa.pramen.api.{DataFormat, FieldChange, RunMode, SchemaDifference}
 import za.co.absa.pramen.core.config.Keys.TIMEZONE
 import za.co.absa.pramen.core.exceptions.{CmdFailedException, LazyJobErrorWrapper, ProcessFailedException}
 import za.co.absa.pramen.core.notify.message._
@@ -398,6 +398,7 @@ class PipelineNotificationBuilderHtml(implicit conf: Config) extends PipelineNot
 
     val haveReasonColumn = tasks.exists(t => t.runStatus.getReason.nonEmpty || t.dependencyWarnings.nonEmpty)
     val haveHiveColumn = tasks.exists(t => t.runStatus.isInstanceOf[Succeeded] && t.runStatus.asInstanceOf[Succeeded].hiveTablesUpdated.nonEmpty)
+    val haveAdditionalPartitions = tasks.exists(t => t.taskDef.outputTable.additionalPartitions.nonEmpty)
 
     val tableBuilder = new TableBuilderHtml
 
@@ -408,6 +409,8 @@ class PipelineNotificationBuilderHtml(implicit conf: Config) extends PipelineNot
     if (haveHiveColumn)
       tableHeaders.append(TableHeader(TextElement("Catalog"), Align.Left))
     tableHeaders.append(TableHeader(TextElement("Date"), Align.Center))
+    if (haveAdditionalPartitions)
+      tableHeaders.append(TableHeader(TextElement("Partition"), Align.Center))
     if (outputRecordsKnown)
       tableHeaders.append(TableHeader(TextElement("Record Count"), Align.Right))
     tableHeaders.append(TableHeader(TextElement("Elapsed Time"), Align.Center))
@@ -439,6 +442,16 @@ class PipelineNotificationBuilderHtml(implicit conf: Config) extends PipelineNot
       }
 
       row.append(TextElement(task.runInfo.map(_.infoDate.toString).getOrElse("")))
+
+      if (haveAdditionalPartitions) {
+        // Additional partitions are only supported for Parquet format
+        val additionalPartitions = if (task.taskDef.outputTable.format.isInstanceOf[DataFormat.Parquet] || task.taskDef.outputTable.format.isInstanceOf[DataFormat.Raw]) {
+          task.taskDef.outputTable.additionalPartitions
+        } else {
+          ""
+        }
+        row.append(TextElement(additionalPartitions))
+      }
 
       if (outputRecordsKnown)
         row.append(TextElement(getRecordCountText(task)))

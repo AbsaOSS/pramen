@@ -38,5 +38,6 @@ case class TaskCompletedCsv(
                              environmentName: Option[String],
                              tenant: Option[String],
                              country: Option[String],
-                             batchId: Option[Long]
+                             batchId: Option[Long],
+                             additionalPartitions: Option[String]
                            )

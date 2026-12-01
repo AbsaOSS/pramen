@@ -68,7 +68,8 @@ class JournalJdbc(db: Database, slickProfile: JdbcProfile) extends Journal {
       entry.environmentName,
       entry.tenant,
       entry.country,
-      Option(entry.batchId))
+      Option(entry.batchId),
+      Option(entry.additionalPartitions))
 
     try {
       slickUtils.ensureDbConnected(db)
@@ -122,7 +123,8 @@ class JournalJdbc(db: Database, slickProfile: JdbcProfile) extends Journal {
         environmentName = v.environmentName,
         tenant = v.tenant,
         country = v.country,
-        batchId = v.batchId.getOrElse(0L)
+        batchId = v.batchId.getOrElse(0L),
+        additionalPartitions = v.additionalPartitions.getOrElse("")
       )
     }).toList
   }

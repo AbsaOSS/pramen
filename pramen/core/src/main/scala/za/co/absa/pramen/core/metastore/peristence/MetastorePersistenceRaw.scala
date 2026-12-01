@@ -17,7 +17,7 @@
 package za.co.absa.pramen.core.metastore.peristence
 
 import org.apache.hadoop.conf.Configuration
-import org.apache.hadoop.fs.{FileStatus, Path}
+import org.apache.hadoop.fs.{FileStatus, FileSystem, Path}
 import org.apache.spark.SerializableWritable
 import org.apache.spark.sql.types._
 import org.apache.spark.sql.{DataFrame, Row, SaveMode, SparkSession}
@@ -35,6 +35,7 @@ class MetastorePersistenceRaw(path: String,
                               infoDateColumn: String,
                               infoDateFormat: String,
                               partitionScheme: PartitionScheme,
+                              additionalPartitions: String,
                               saveModeOpt: Option[SaveMode],
                               copyOnDriverOpt: Option[Boolean])
                              (implicit spark: SparkSession) extends MetastorePersistence {
@@ -51,7 +52,11 @@ class MetastorePersistenceRaw(path: String,
       case (Some(from), Some(to)) if from.isEqual(to) =>
         listOfPathsToDf(getListOfFiles(from))
       case (Some(from), Some(to)) =>
-        listOfPathsToDf(getListOfFilesRange(from, to))
+        if (additionalPartitions.nonEmpty) {
+          listOfPathsToDf(getListOfFilesRangeRecursive(from, to))
+        } else {
+          listOfPathsToDf(getListOfFilesRange(from, to))
+        }
       case _ =>
         throw new IllegalArgumentException("Metastore 'raw' format requires info date for querying its contents.")
     }
@@ -67,7 +72,7 @@ class MetastorePersistenceRaw(path: String,
     val outputDir = if (partitionScheme == PartitionScheme.Overwrite)
       new Path(path)
     else
-      SparkUtils.getPartitionPath(infoDate, infoDateColumn, infoDateFormat, path)
+      SparkUtils.getPartitionPath(infoDate, infoDateColumn, infoDateFormat, path, additionalPartitions)
 
 
     val fsUtilsTrg = new FsUtils(spark.sparkContext.hadoopConfiguration, outputDir.toString)
@@ -139,7 +144,7 @@ class MetastorePersistenceRaw(path: String,
   }
 
   override def getStats(infoDate: LocalDate, onlyForCurrentBatchId: Boolean): MetaTableStats = {
-    val partitionDir = SparkUtils.getPartitionPath(infoDate, infoDateColumn, infoDateFormat, path)
+    val partitionDir = SparkUtils.getPartitionPath(infoDate, infoDateColumn, infoDateFormat, path, additionalPartitions)
 
     val fsUtils = new FsUtils(spark.sparkContext.hadoopConfiguration, path)
 
@@ -206,6 +211,80 @@ class MetastorePersistenceRaw(path: String,
   }
 
   /**
+    * Returns the list of files stored in the partition folders for all information dates in the given range.
+    *
+    * The range is inclusive on both ends. For each day in the range, the partition path is built from
+    * the base path, the information date column and the information date format. Partition folders that
+    * do not exist are skipped, since a missing partition simply means there is no data for that date.
+    * If the start date is after the end date, an empty list is returned.
+    * 
+    * This version of the traversal goes with deep recursion supporting inner partitions.
+    * All files located in the partition folder and in any nested subfolders (of any depth) are returned.
+    * Hidden and system entries (names starting with '_' or '.') are skipped, both for files and folders.
+    *
+    * @param infoDateFrom The first information date of the range (inclusive).
+    * @param infoDateTo   The last information date of the range (inclusive).
+    * @return The file statuses of all files found in the existing partition folders (recursively) within the range,
+    *         or an empty sequence if the range is empty or no partition folders exist.
+    */
+  private def getListOfFilesRangeRecursive(infoDateFrom: LocalDate, infoDateTo: LocalDate): Seq[FileStatus] = {
+    if (infoDateFrom.isAfter(infoDateTo))
+      Seq.empty[FileStatus]
+    else {
+      val fsUtils = new FsUtils(spark.sparkContext.hadoopConfiguration, path)
+      val fs = new Path(path).getFileSystem(spark.sparkContext.hadoopConfiguration)
+      var d = infoDateFrom
+      val files = mutable.ArrayBuffer.empty[FileStatus]
+
+      while (d.isBefore(infoDateTo) || d.isEqual(infoDateTo)) {
+        val subPath = SparkUtils.getPartitionPath(d, infoDateColumn, infoDateFormat, path)
+        if (fsUtils.exists(subPath)) {
+          files ++= listFilesRecursive(fs, subPath)
+        }
+        d = d.plusDays(1)
+      }
+      files.toSeq
+    }
+  }
+
+  /**
+    * Lists all files under the given directory, descending into nested subdirectories of any depth.
+    *
+    * The traversal is iterative (queue-based), so very deep folder structures do not cause a stack overflow.
+    * Hidden and system entries (names starting with '_' or '.') are skipped.
+    *
+    * @param fs  The Hadoop file system to use for listing.
+    * @param dir The root directory to start the traversal from.
+    * @return The file statuses of all files found under the directory, sorted by their path.
+    */
+  private def listFilesRecursive(fs: FileSystem, dir: Path): Seq[FileStatus] = {
+    val result = mutable.ArrayBuffer.empty[FileStatus]
+    val dirsToVisit = mutable.Queue[Path](dir)
+
+    def isHidden(p: Path): Boolean = {
+      val name = p.getName
+      name.startsWith("_") || name.startsWith(".")
+    }
+
+    while (dirsToVisit.nonEmpty) {
+      val currentDir = dirsToVisit.dequeue()
+      val statuses = fs.listStatus(currentDir)
+
+      statuses.foreach { status =>
+        if (!isHidden(status.getPath)) {
+          if (status.isDirectory) {
+            dirsToVisit.enqueue(status.getPath)
+          } else {
+            result += status
+          }
+        }
+      }
+    }
+
+    result.sortBy(_.getPath.toString).toSeq
+  }
+
+  /**
     * Returns the list of files stored directly in the base path of the metastore table.
     *
     * If the base path does not exist, an empty list is returned instead of failing.
@@ -238,7 +317,7 @@ class MetastorePersistenceRaw(path: String,
   private def getListOfFiles(infoDate: LocalDate): Seq[FileStatus] = {
     val fsUtils = new FsUtils(spark.sparkContext.hadoopConfiguration, path)
 
-    val subPath = SparkUtils.getPartitionPath(infoDate, infoDateColumn, infoDateFormat, path)
+    val subPath = SparkUtils.getPartitionPath(infoDate, infoDateColumn, infoDateFormat, path, additionalPartitions)
 
     if (fsUtils.exists(new Path(path)) && !fsUtils.exists(subPath)) {
       // The absence of the partition folder means no data is there, which is okay quite often.

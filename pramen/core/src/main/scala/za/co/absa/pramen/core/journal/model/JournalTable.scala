@@ -45,11 +45,36 @@ trait JournalTable {
     def tenant = column[Option[String]]("tenant", O.Length(200))
     def country = column[Option[String]]("country", O.Length(50))
     def batchId = column[Option[Long]]("batch_id")
-    def * = (jobName, pramenTableName, periodBegin, periodEnd,
-      informationDate, inputRecordCount, inputRecordCountOld, outputRecordCount,
-      outputRecordCountOld, appendedRecordCount, outputSize, startedAt, finishedAt,
-      status, failureReason, sparkApplicationId, pipelineId, pipelineName, environmentName,
-      tenant, country, batchId) <> (JournalTask.tupled, JournalTask.unapply)
+    def additionalPartitions = column[Option[String]]("additional_partitions")
+
+    def * = (
+      (jobName, pramenTableName, periodBegin, periodEnd,
+        informationDate, inputRecordCount, inputRecordCountOld, outputRecordCount,
+        outputRecordCountOld, appendedRecordCount, outputSize, startedAt),
+      (finishedAt, status, failureReason, sparkApplicationId, pipelineId, pipelineName,
+        environmentName, tenant, country, batchId, additionalPartitions)
+    ).<>[JournalTask](
+      {
+        case ((jobName, pramenTableName, periodBegin, periodEnd,
+        informationDate, inputRecordCount, inputRecordCountOld, outputRecordCount,
+        outputRecordCountOld, appendedRecordCount, outputSize, startedAt),
+        (finishedAt, status, failureReason, sparkApplicationId, pipelineId, pipelineName,
+        environmentName, tenant, country, batchId, additionalPartitions)) =>
+          JournalTask(jobName, pramenTableName, periodBegin, periodEnd,
+            informationDate, inputRecordCount, inputRecordCountOld, outputRecordCount,
+            outputRecordCountOld, appendedRecordCount, outputSize, startedAt,
+            finishedAt, status, failureReason, sparkApplicationId, pipelineId, pipelineName,
+            environmentName, tenant, country, batchId, additionalPartitions)
+      },
+      (t: JournalTask) => Some((
+        (t.jobName, t.pramenTableName, t.periodBegin, t.periodEnd,
+          t.informationDate, t.inputRecordCount, t.inputRecordCountOld, t.outputRecordCount,
+          t.outputRecordCountOld, t.appendedRecordCount, t.outputSize, t.startedAt),
+        (t.finishedAt, t.status, t.failureReason, t.sparkApplicationId, t.pipelineId, t.pipelineName,
+          t.environmentName, t.tenant, t.country, t.batchId, t.additionalPartitions)
+      ))
+    )
+
     def idx1 = index("idx_started_at", startedAt, unique = false)
     def idx2 = index("idx_finished_at", finishedAt, unique = false)
   }

@@ -48,25 +48,26 @@ trait ExecutionsTable {
     def numberOfRecordsIngested = column[Option[Long]]("number_of_records_ingested")
     def maxNumberOfColumns = column[Option[Long]]("max_number_of_columns")
     def additionalOptions = column[Option[String]]("additional_options")
+    def additionalPartitions = column[Option[String]]("additional_partitions")
 
     private type ExecutionTuple = (
-      (String, String, String, String, Long, String, Option[String], Option[String], Option[String], String, Option[String], Long, Long),
-        (Option[Int], Option[Int], Option[String], String, Boolean, Int, Int, Option[String], Option[Long], Option[Long], Option[Long], Option[String])
+      (String, String, String, String, Long, String, Option[String], Option[String], Option[String], String, Option[String], Option[String], Long),
+        (Long, Option[Int], Option[Int], Option[String], String, Boolean, Int, Int, Option[String], Option[Long], Option[Long], Option[Long], Option[String])
       )
 
     private def toExecution(t: ExecutionTuple): Execution = Execution(
       t._1._1, t._1._2, t._1._3, t._1._4, t._1._5, t._1._6, t._1._7, t._1._8, t._1._9, t._1._10, t._1._11, t._1._12, t._1._13,
-      t._2._1, t._2._2, t._2._3, t._2._4, t._2._5, t._2._6, t._2._7, t._2._8, t._2._9, t._2._10, t._2._11, t._2._12
+      t._2._1, t._2._2, t._2._3, t._2._4, t._2._5, t._2._6, t._2._7, t._2._8, t._2._9, t._2._10, t._2._11, t._2._12, t._2._13
     )
 
     private def fromExecution(e: Execution): Option[ExecutionTuple] = Some(
-      (e.pipelineId, e.pipelineDefinitionId, e.pipelineName, e.environmentName, e.batchId, e.sparkApplicationId, e.computeEngineId, e.tenant, e.country, e.runDateFrom, e.runDateTo, e.startedAt, e.finishedAt),
-      (e.numberOfExecutorsMin, e.numberOfExecutorsMax, e.executorType, e.status, e.isRerun, e.attemptNumber, e.numberOfAttempts, e.failureReason, e.numberOfTasksCompleted, e.numberOfRecordsIngested, e.maxNumberOfColumns, e.additionalOptions)
+      (e.pipelineId, e.pipelineDefinitionId, e.pipelineName, e.environmentName, e.batchId, e.sparkApplicationId, e.computeEngineId, e.tenant, e.country, e.runDateFrom, e.runDateTo, e.additionalPartitions, e.startedAt),
+      (e.finishedAt, e.numberOfExecutorsMin, e.numberOfExecutorsMax, e.executorType, e.status, e.isRerun, e.attemptNumber, e.numberOfAttempts, e.failureReason, e.numberOfTasksCompleted, e.numberOfRecordsIngested, e.maxNumberOfColumns, e.additionalOptions)
     )
 
     def * = (
-      (pipelineId, pipelineDefinitionId, pipelineName, environmentName, batchId, sparkApplicationId, computeEngineId, tenant, country, runDateFrom, runDateTo, startedAt, finishedAt),
-      (numberOfExecutorsMin, numberOfExecutorsMax, executorType, status, isRerun, attemptNumber, numberOfAttempts, failureReason, numberOfTasksCompleted, numberOfRecordsIngested, maxNumberOfColumns, additionalOptions)
+      (pipelineId, pipelineDefinitionId, pipelineName, environmentName, batchId, sparkApplicationId, computeEngineId, tenant, country, runDateFrom, runDateTo, additionalPartitions, startedAt),
+      (finishedAt, numberOfExecutorsMin, numberOfExecutorsMax, executorType, status, isRerun, attemptNumber, numberOfAttempts, failureReason, numberOfTasksCompleted, numberOfRecordsIngested, maxNumberOfColumns, additionalOptions)
     ) <> (toExecution, fromExecution)
 
     def idx1 = index("idx_exec_started_at", startedAt, unique = false)

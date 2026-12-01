@@ -28,6 +28,7 @@ case class Execution(
                       country: Option[String],
                       runDateFrom: String,
                       runDateTo: Option[String],
+                      additionalPartitions: Option[String],
                       startedAt: Long,
                       finishedAt: Long,
                       numberOfExecutorsMin: Option[Int],

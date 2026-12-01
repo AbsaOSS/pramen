@@ -67,7 +67,7 @@ object MetastorePersistence {
         )
       case DataFormat.Raw(path)                          =>
         val writeOnDriverOpt = metaTable.writeOptions.get("copy.on.driver").map(_.toBoolean)
-        new MetastorePersistenceRaw(path, metaTable.infoDateColumn, metaTable.infoDateFormat, metaTable.partitionScheme, saveModeOpt, writeOnDriverOpt)
+        new MetastorePersistenceRaw(path, metaTable.infoDateColumn, metaTable.infoDateFormat, metaTable.partitionScheme, metaTable.additionalPartitions, saveModeOpt, writeOnDriverOpt)
       case DataFormat.TransientEager(cachePolicy)             =>
         new MetastorePersistenceTransientEager(TransientTableManager.getTempDirectory(cachePolicy, conf), metaTable.name, cachePolicy)
       case DataFormat.Transient(cachePolicy) =>
