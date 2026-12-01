@@ -157,6 +157,7 @@ object TransferTableParser {
       "",
       partitionScheme = PartitionScheme.NotPartitioned,
       "",
+      "",
       HiveConfig.getNullConfig,
       None,
       None,

@@ -18,7 +18,7 @@ package za.co.absa.pramen.core.metastore.peristence
 
 import org.apache.hadoop.fs.Path
 import org.apache.spark.sql.functions._
-import org.apache.spark.sql.types.{DateType, StringType, TimestampType}
+import org.apache.spark.sql.types.{DateType, IntegerType, StringType, TimestampType}
 import org.apache.spark.sql.{Column, DataFrame, SaveMode, SparkSession}
 import org.slf4j.LoggerFactory
 import za.co.absa.pramen.api.{PartitionInfo, PartitionScheme}
@@ -42,6 +42,7 @@ class MetastorePersistenceParquet(path: String,
                                   batchId: Long,
                                   partitionInfo: PartitionInfo,
                                   partitionScheme: PartitionScheme,
+                                  additionalPartitions: String,
                                   saveModeOpt: Option[SaveMode],
                                   readOptions: Map[String, String],
                                   writeOptions: Map[String, String]
@@ -64,10 +65,12 @@ class MetastorePersistenceParquet(path: String,
   }
 
   override def saveTable(infoDate: LocalDate, df: DataFrame, numberOfRecordsEstimate: Option[Long]): MetaTableStats = {
+    val additionalPartitionColumns = getPartitionColumns(additionalPartitions)
+
     val outputDir = if (partitionScheme == PartitionScheme.Overwrite)
       new Path(path)
     else
-      SparkUtils.getPartitionPath(infoDate, infoDateColumn, infoDateFormat, path)
+      SparkUtils.getPartitionPath(infoDate, infoDateColumn, infoDateFormat, path, additionalPartitions)
     val outputDirStr = outputDir.toUri.toString
 
     val fsUtils = new FsUtils(spark.sparkContext.hadoopConfiguration, path)
@@ -86,7 +89,13 @@ class MetastorePersistenceParquet(path: String,
     }
 
     val dfIn = if (partitionScheme != PartitionScheme.Overwrite) {
-      df.drop(infoDateColumn)
+      if (additionalPartitionColumns.nonEmpty) {
+        additionalPartitionColumns.foldLeft(df.drop(infoDateColumn)) { (dfAcc, colName) =>
+          dfAcc.drop(colName)
+        }
+      } else {
+        df.drop(infoDateColumn)
+      }
     } else {
       df.withColumn(infoDateColumn, lit(Date.valueOf(infoDate)))
     }
@@ -228,8 +237,9 @@ class MetastorePersistenceParquet(path: String,
 
 
   def loadPartitionDirectly(infoDate: LocalDate): DataFrame = {
+    val additionalPartitionValues = getPartitionColumnValues(additionalPartitions)
     val dateStr = dateFormatter.format(infoDate)
-    val partitionPath = SparkUtils.getPartitionPath(infoDate, infoDateColumn, infoDateFormat, path)
+    val partitionPath = SparkUtils.getPartitionPath(infoDate, infoDateColumn, infoDateFormat, path, additionalPartitions)
 
     log.info(s"Partition column exists, reading from $partitionPath.")
 
@@ -243,12 +253,30 @@ class MetastorePersistenceParquet(path: String,
       .options(readOptions)
       .load(partitionPath.toUri.toString)
 
-    if (dfIn.schema.fields.exists(_.name == infoDateColumn)) {
+    val dfWithInfoDate = if (dfIn.schema.fields.exists(_.name == infoDateColumn)) {
       log.warn(s"Partition column $infoDateColumn is duplicated in data itself for $dateStr.")
       dfIn
     } else {
       // If the partition column does not exist in the schema (which is expected), add that column
       dfIn.withColumn(infoDateColumn, lit(Date.valueOf(infoDate)))
+    }
+    
+    if (additionalPartitionValues.nonEmpty) {
+      additionalPartitionValues.foldLeft(dfWithInfoDate) { case (dfAcc, (colName, colValue)) =>
+        if (dfAcc.schema.fields.exists(_.name.equalsIgnoreCase(colName))) {
+          log.warn(s"Partition column $colName is duplicated in data itself for $dateStr.")
+          dfAcc
+        } else {
+          val isNumeric = colValue.nonEmpty && colValue.forall(c => c >= '0' && c <= '9')
+          if (isNumeric) {
+            dfAcc.withColumn(colName, lit(colValue).cast(IntegerType))
+          } else {
+            dfAcc.withColumn(colName, lit(colValue).cast(StringType))
+          }
+        }
+      }
+    } else {
+      dfWithInfoDate
     }
   }
 
@@ -326,6 +354,49 @@ object MetastorePersistenceParquet {
           dfIn.coalesce(numPartitions)
         else
           dfIn.repartition(numPartitions)
+    }
+  }
+
+  /**
+    * Converts paths in form of "a=1/b=2" into the list of columns: Seq("a", "b")
+    * @param partitionPath A partition path
+    * @return A list of columns
+    */
+  def getPartitionColumns(partitionPath: String): Seq[String] = {
+    if (partitionPath == null) {
+      Seq.empty[String]
+    } else {
+      partitionPath
+        .split('/')
+        .toSeq
+        .map(_.trim)
+        .filter(segment => segment.nonEmpty && segment.contains("="))
+        .map(segment => segment.substring(0, segment.indexOf('=')).trim)
+        .filter(_.nonEmpty)
+    }
+  }
+
+  /**
+    * Converts paths in form of "a=1/b=2" into the list of columns and its values: Seq(("a", "1"), ("b", "2"))
+    * @param partitionPath A partition path
+    * @return A list of column and value pairs
+    */
+  def getPartitionColumnValues(partitionPath: String): Seq[(String, String)] = {
+    if (partitionPath == null) {
+      Seq.empty[(String, String)]
+    } else {
+      partitionPath
+        .split('/')
+        .toSeq
+        .map(_.trim)
+        .filter(segment => segment.nonEmpty && segment.contains("="))
+        .map { segment =>
+          val idx = segment.indexOf('=')
+          val columnName = segment.substring(0, idx).trim
+          val columnValue = segment.substring(idx + 1).trim
+          (columnName, columnValue)
+        }
+        .filter { case (columnName, _) => columnName.nonEmpty }
     }
   }
 }

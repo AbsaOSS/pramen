@@ -27,6 +27,7 @@ import java.time.LocalDate
   * @param infoDateColumn      The name of the column that contains the information date (partitioned by).
   * @param infoDateFormat      The format of the information date.
   * @param partitionScheme     Specifies the way the table is partitioned.
+  * @param additionalPartitions Additional inner partitions to use when writing output.
   * @param batchIdColumn       The name of the column that contains the batch id.
   * @param hiveTable           The name of the Hive table.
   * @param hivePath            The path of the Hive table (if it differs from the path in the underlying format).
@@ -42,6 +43,7 @@ case class MetaTableDef(
                          infoDateColumn: String,
                          infoDateFormat: String,
                          partitionScheme: PartitionScheme,
+                         additionalPartitions: String,
                          batchIdColumn: String,
                          hiveTable: Option[String],
                          hivePath: Option[String],

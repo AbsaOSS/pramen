@@ -40,7 +40,7 @@ class MetastorePersistenceParquetSuite extends AnyWordSpec with SparkTestBase wi
       withTempDirectory("metastore_parquet") { tempDir =>
         val outputPath = new Path(tempDir, "partition=10")
 
-        val persistence = new MetastorePersistenceParquet(tempDir, "ignore", "yyyy-MM-dd", "batchid", 0, PartitionInfo.Default, PartitionScheme.PartitionByDay, None, Map.empty, Map.empty)
+        val persistence = new MetastorePersistenceParquet(tempDir, "ignore", "yyyy-MM-dd", "batchid", 0, PartitionInfo.Default, PartitionScheme.PartitionByDay, "", None, Map.empty, Map.empty)
 
         persistence.writeAndCleanOnFailure(exampleDf, outputPath.toString, fsUtils, SaveMode.Overwrite)
 
@@ -53,7 +53,7 @@ class MetastorePersistenceParquetSuite extends AnyWordSpec with SparkTestBase wi
       withTempDirectory("metastore_parquet") { tempDir =>
         val outputPath = new Path(tempDir, "partition=10")
 
-        val persistence = new MetastorePersistenceParquet(tempDir, "ignore", "yyyy-MM-dd", "batchid", 0, PartitionInfo.Default, PartitionScheme.PartitionByDay, Some(SaveMode.Append), Map.empty, Map.empty)
+        val persistence = new MetastorePersistenceParquet(tempDir, "ignore", "yyyy-MM-dd", "batchid", 0, PartitionInfo.Default, PartitionScheme.PartitionByDay, "", Some(SaveMode.Append), Map.empty, Map.empty)
 
         persistence.writeAndCleanOnFailure(exampleDf, outputPath.toString, fsUtils, SaveMode.Append)
         persistence.writeAndCleanOnFailure(exampleDf, outputPath.toString, fsUtils, SaveMode.Append)
@@ -72,7 +72,7 @@ class MetastorePersistenceParquetSuite extends AnyWordSpec with SparkTestBase wi
 
       when(df.write).thenThrow(new RuntimeException("test exception"))
 
-      val persistence = new MetastorePersistenceParquet("dummy", "ignore", "yyyy-MM-dd", "batchid", 0, PartitionInfo.Default, PartitionScheme.PartitionByDay, None, Map.empty, Map.empty)
+      val persistence = new MetastorePersistenceParquet("dummy", "ignore", "yyyy-MM-dd", "batchid", 0, PartitionInfo.Default, PartitionScheme.PartitionByDay, "", None, Map.empty, Map.empty)
 
       assertThrows[RuntimeException] {
         persistence.writeAndCleanOnFailure(df, "dummy", fsUtils, SaveMode.Overwrite)
@@ -89,7 +89,7 @@ class MetastorePersistenceParquetSuite extends AnyWordSpec with SparkTestBase wi
 
         fsUtils.createDirectoryRecursive(outputPath)
 
-        val persistence = new MetastorePersistenceParquet("dummy", "ignore", "yyyy-MM-dd", "batchid", 0, PartitionInfo.Default, PartitionScheme.PartitionByDay, None, Map.empty, Map.empty)
+        val persistence = new MetastorePersistenceParquet("dummy", "ignore", "yyyy-MM-dd", "batchid", 0, PartitionInfo.Default, PartitionScheme.PartitionByDay, "", None, Map.empty, Map.empty)
 
         val ex = intercept[RuntimeException] {
           persistence.writeAndCleanOnFailure(df, outputPath.toString, fsUtils, SaveMode.Overwrite)
@@ -98,6 +98,70 @@ class MetastorePersistenceParquetSuite extends AnyWordSpec with SparkTestBase wi
         assert(ex.getMessage.contains("test exception"))
         assert(!fsUtils.exists(outputPath))
       }
+    }
+  }
+
+  "getPartitionColumns" should {
+    "return an empty list for null input" in {
+      assert(MetastorePersistenceParquet.getPartitionColumns(null).isEmpty)
+    }
+
+    "return an empty list for an empty string" in {
+      assert(MetastorePersistenceParquet.getPartitionColumns("").isEmpty)
+    }
+
+    "return an empty list for a whitespace-only string" in {
+      assert(MetastorePersistenceParquet.getPartitionColumns("   ").isEmpty)
+    }
+
+    "return an empty list for a path consisting only of slashes" in {
+      assert(MetastorePersistenceParquet.getPartitionColumns("///").isEmpty)
+    }
+
+    "return an empty list when no segment contains '='" in {
+      assert(MetastorePersistenceParquet.getPartitionColumns("path/to/table").isEmpty)
+    }
+
+    "return a single column for a single partition segment" in {
+      assert(MetastorePersistenceParquet.getPartitionColumns("/a=1/") == Seq("a"))
+    }
+
+    "return multiple columns for a nested partition path" in {
+      assert(MetastorePersistenceParquet.getPartitionColumns("a=1/b=2") == Seq("a", "b"))
+    }
+
+    "preserve the order of partition columns" in {
+      assert(MetastorePersistenceParquet.getPartitionColumns("c=3/a=1/b=2") == Seq("c", "a", "b"))
+    }
+
+    "ignore segments that do not contain '='" in {
+      assert(MetastorePersistenceParquet.getPartitionColumns("path/to/a=1/b=2") == Seq("a", "b"))
+    }
+
+    "trim whitespace around segments and column names" in {
+      assert(MetastorePersistenceParquet.getPartitionColumns(" a = 1 / b=2 ") == Seq("a", "b"))
+    }
+
+    "ignore empty segments caused by leading, trailing or consecutive slashes" in {
+      assert(MetastorePersistenceParquet.getPartitionColumns("/a=1//b=2/") == Seq("a", "b"))
+    }
+
+    "ignore segments with empty column names" in {
+      assert(MetastorePersistenceParquet.getPartitionColumns("=1/b=2") == Seq("b"))
+      assert(MetastorePersistenceParquet.getPartitionColumns(" =1/ = 2").isEmpty)
+    }
+
+    "use only the part before the first '=' as the column name" in {
+      assert(MetastorePersistenceParquet.getPartitionColumns("a=x=y/b==2") == Seq("a", "b"))
+    }
+
+    "handle partition segments with empty values" in {
+      assert(MetastorePersistenceParquet.getPartitionColumns("a=/b=") == Seq("a", "b"))
+    }
+
+    "handle typical date partition paths" in {
+      assert(MetastorePersistenceParquet.getPartitionColumns("pramen_info_date=2022-02-18") == Seq("pramen_info_date"))
+      assert(MetastorePersistenceParquet.getPartitionColumns("year=2022/month=02/day=18") == Seq("year", "month", "day"))
     }
   }
 }
