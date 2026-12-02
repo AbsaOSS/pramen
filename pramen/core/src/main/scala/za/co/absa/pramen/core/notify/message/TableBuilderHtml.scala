@@ -21,6 +21,7 @@ import za.co.absa.pramen.api.notification.{Align, Style, TableHeader, TextElemen
 import scala.collection.mutable.ListBuffer
 
 class TableBuilderHtml extends TableBuilder {
+  private var numberOfColumns = 0
   private var headerArray: Array[TableHeader] = _
   private val body = new ListBuffer[String]
 
@@ -33,24 +34,26 @@ class TableBuilderHtml extends TableBuilder {
       throw new IllegalArgumentException("Empty headers are not allowed")
     }
 
+    if (numberOfColumns > 0) {
+      throw new IllegalArgumentException("You can't add headers when rows are already added")
+    }
+
     this.headerArray = headers.toArray
+    numberOfColumns = headers.length
 
     this
   }
 
   override def withRow(row: Iterable[TextElement]): TableBuilder = {
-    if (headerArray == null) {
-      throw new IllegalStateException("Create headers first")
-    }
-    if (headerArray.length != row.size) {
-      throw new IllegalArgumentException(s"Column count in the row (${row.size}) does not match header columns ${headerArray.length}")
+    if (numberOfColumns > 0 && numberOfColumns != row.size) {
+      throw new IllegalArgumentException(s"Column count in the row (${row.size}) is inconsistent with headers or other rows ($numberOfColumns)")
     }
 
     val rowClass = renderRowClass(body.length)
     val rowHtml = row.zipWithIndex.map { case (c, i) =>
-      val header = headerArray(i)
+      val header = if (headerArray == null) null else headerArray(i)
       val clazz = renderStyleClass(c.style)
-      val align = renderAlign(header.align)
+      val align = if (header == null) "" else renderAlign(header.align)
 
       s"<td$clazz$align>${c.text}</td>"
     }.mkString(s"<tr$rowClass>", "\n", "</tr>")
@@ -62,9 +65,13 @@ class TableBuilderHtml extends TableBuilder {
 
   def renderTable: String = {
     val headerHtml = if (headerArray != null) {
-      headerArray.map(c => {
-        s"<th>${c.textElement.text}</th>"
-      }).mkString("<tr>", "\n", "</tr>")
+      if (headerArray.forall(_.textElement.text.isEmpty)) {
+        ""
+      } else {
+        headerArray.map(c => {
+          s"<th>${c.textElement.text}</th>"
+        }).mkString("<tr>", "\n", "</tr>")
+      }
     } else ""
 
     if (headerHtml == "" && body.isEmpty) {
