@@ -109,14 +109,34 @@ class TableBuilderHtmlSuite extends AnyWordSpec with TextComparisonFixture {
       assert(ex.getMessage.contains("Empty headers are not allowed"))
     }
 
-    "throw an exception on an attempt to add records when headers are not initialized" in {
+    "allow tables without headers" in {
+      val expected =
+        """<div class="datagrid" style="width:fit-content"><table style="width:100%">
+          |<thead></thead>
+          |<tbody><tr><td>a</td></tr></tbody>
+          |</table></div>""".stripMargin
       val builder = new TableBuilderHtml
 
-      val ex = intercept[IllegalStateException] {
-        builder.withRow(Seq(TextElement("a")))
-      }
+      val actual = builder.withRow(Seq(TextElement("a")))
+        .renderTable
 
-      assert(ex.getMessage.contains("Create headers first"))
+      compareText(actual, expected)
+    }
+
+    "allow tables with empty headers" in {
+      val expected =
+        """<div class="datagrid" style="width:fit-content"><table style="width:100%">
+          |<thead></thead>
+          |<tbody><tr><td style="text-align:center">a</td></tr></tbody>
+          |</table></div>""".stripMargin
+      val builder = new TableBuilderHtml
+
+      val actual = builder
+        .withHeaders(Seq(TableHeader(TextElement(""), Align.Center)))
+        .withRow(Seq(TextElement("a")))
+        .renderTable
+
+      compareText(actual, expected)
     }
 
     "throw an exception on an attempt to initialize headers twice" in {
@@ -138,7 +158,7 @@ class TableBuilderHtmlSuite extends AnyWordSpec with TextComparisonFixture {
           .withRow(Seq(TextElement("a"), TextElement("b")))
       }
 
-      assert(ex.getMessage.contains("Column count in the row (2) does not match header columns 1"))
+      assert(ex.getMessage.contains("Column count in the row (2) is inconsistent with headers or other rows (1)"))
     }
 
   }
