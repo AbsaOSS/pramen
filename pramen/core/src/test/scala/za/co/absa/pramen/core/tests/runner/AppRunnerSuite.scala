@@ -266,35 +266,38 @@ class AppRunnerSuite extends AnyWordSpec with SparkTestBase {
       assert(cores >= 1)
     }
   }
+  "getNumberOfExecutorMemoryMb" should {
+    "return the executor memory in MB from the Spark session" in {
+      val memoryMb = AppRunner.getNumberOfExecutorMemoryMb(spark)
 
-  "getNumberOfExecutorMemoryGb" should {
-    "return the executor memory in GB from the Spark session" in {
-      val memoryGb = AppRunner.getNumberOfExecutorMemoryGb(spark)
-
-      assert(memoryGb > 0.0)
+      assert(memoryMb > 0)
     }
   }
 
-  "parseMemorySizeInGb" should {
+  "parseMemorySizeInMb" should {
     "parse gigabytes" in {
-      assert(AppRunner.parseMemorySizeInGb("2g").get == 2)
-      assert(AppRunner.parseMemorySizeInGb("4G").get == 4)
+      assert(AppRunner.parseMemorySizeInMb("2g").get == 2048)
+      assert(AppRunner.parseMemorySizeInMb("4G").get == 4096)
     }
 
     "parse megabytes" in {
-      assert(AppRunner.parseMemorySizeInGb("1024m").get == 1)
-      assert(AppRunner.parseMemorySizeInGb("2048M").get == 2)
-      assert(AppRunner.parseMemorySizeInGb("512m").get == 1)
+      assert(AppRunner.parseMemorySizeInMb("1024m").get == 1024)
+      assert(AppRunner.parseMemorySizeInMb("2048M").get == 2048)
+      assert(AppRunner.parseMemorySizeInMb("512m").get == 512)
     }
 
     "parse terabytes" in {
-      assert(AppRunner.parseMemorySizeInGb("1t").get == 1024)
-      assert(AppRunner.parseMemorySizeInGb("2T").get == 2048)
+      assert(AppRunner.parseMemorySizeInMb("1t").get == 1048576)
+      assert(AppRunner.parseMemorySizeInMb("2T").get == 2097152)
     }
 
     "parse kilobytes" in {
-      assert(AppRunner.parseMemorySizeInGb("1048576k").get == 1)
-      assert(AppRunner.parseMemorySizeInGb("1048576K").get == 1)
+      assert(AppRunner.parseMemorySizeInMb("1048576k").get == 1024)
+      assert(AppRunner.parseMemorySizeInMb("1048576K").get == 1024)
+    }
+
+    "parse bytes" in {
+      assert(AppRunner.parseMemorySizeInMb("956615884").get == 912)
     }
   }
 

@@ -151,7 +151,7 @@ class PramenDb(val jdbcConfig: JdbcConfig,
 
     if (0 < dbVersion && dbVersion < 14) {
       addColumn(journalTable.records.baseTableRow.tableName, "additional_partitions", "varchar(255)")
-      if (dbVersion > 10) {
+      if (dbVersion >= 10) {
         addColumn(executionsTable.records.baseTableRow.tableName, "additional_partitions", "varchar(255)")
       }
     }
