@@ -153,13 +153,7 @@ object MetaTable {
     val trackDays = ConfigUtils.getOptionInt(conf, TRACK_DAYS_KEY).getOrElse(defaultTrackDays)
     val trackDaysExplicitlySet = conf.hasPath(TRACK_DAYS_KEY)
 
-    if (additionalPartitions.contains(" ")) {
-      throw new IllegalArgumentException(s"The 'additional.partitions' option must not contain spaces. Got '$additionalPartitions'.")
-    }
-
-    if (additionalPartitions.split("/").filter(_.nonEmpty).exists(p => p.startsWith("_") || p.startsWith("."))) {
-      throw new IllegalArgumentException(s"The 'additional.partitions' option contain hidden folders as partitions (starting with '_' or '.'). This is not supported. Got '$additionalPartitions'.")
-    }
+    validateAdditionalPartitions(additionalPartitions)
 
     val formats = Try {
       DataFormatParser.formatsFromConfig(conf, appConf)
@@ -291,6 +285,20 @@ object MetaTable {
       case "append" => SaveMode.Append
       case "overwrite" => SaveMode.Overwrite
       case _ => throw new IllegalArgumentException(s"Invalid or unsupported save mode: '$saveModeStr' for table '$table'.")
+    }
+  }
+
+  private[core] def validateAdditionalPartitions(additionalPartitions: String): Unit = {
+    if (additionalPartitions.contains(" ")) {
+      throw new IllegalArgumentException(s"The 'additional.partitions' option must not contain spaces. Got '$additionalPartitions'.")
+    }
+
+    if (additionalPartitions.length > 255) {
+      throw new IllegalArgumentException(s"The 'additional.partitions' option is too long. Maximum 255 characters are allowed. Got '${additionalPartitions.take(50)}...'")
+    }
+
+    if (additionalPartitions.split("/").filter(_.nonEmpty).exists(p => p.startsWith("_") || p.startsWith("."))) {
+      throw new IllegalArgumentException(s"The 'additional.partitions' option contain hidden folders as partitions (starting with '_' or '.'). This is not supported. Got '$additionalPartitions'.")
     }
   }
 }

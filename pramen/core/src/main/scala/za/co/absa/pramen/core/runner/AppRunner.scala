@@ -242,9 +242,9 @@ object AppRunner {
     }
   }
 
-  private[core] def getNumberOfExecutorMemoryGb(spark: SparkSession): Int = {
+  private[core] def getNumberOfExecutorMemoryMb(spark: SparkSession): Long = {
     val memAttempt1 = spark.conf.getOption("spark.executor.memory") match {
-      case Some(s) => parseMemorySizeInGb(s)
+      case Some(s) => parseMemorySizeInMb(s)
       case None => None
     }
 
@@ -254,31 +254,31 @@ object AppRunner {
 
       if (executorEntries.nonEmpty) {
         val (_, (maxMemory, _)) = executorEntries.head
-        val memoryGb = maxMemory / (1024L * 1024L * 1024L)
-        memoryGb.toInt
+        val memoryMb = Math.round(maxMemory.toDouble / (1024.0 * 1024.0))
+        memoryMb
       } else {
         log.warn("No executors found to determine the amount of memory of the executor")
-        0
+        0L
       }
     }
   }
 
-  private[core] def parseMemorySizeInGb(s: String): Option[Int] = {
+  private[core] def parseMemorySizeInMb(s: String): Option[Long] = {
     val trimmed = s.trim.toLowerCase
     val memoryGb = Try {
       if (trimmed.endsWith("g")) {
-        trimmed.dropRight(1).toDouble
-      } else if (trimmed.endsWith("m")) {
-        trimmed.dropRight(1).toDouble / 1024.0
-      } else if (trimmed.endsWith("k")) {
-        trimmed.dropRight(1).toDouble / (1024.0 * 1024.0)
-      } else if (trimmed.endsWith("t")) {
         trimmed.dropRight(1).toDouble * 1024.0
+      } else if (trimmed.endsWith("m")) {
+        trimmed.dropRight(1).toDouble
+      } else if (trimmed.endsWith("k")) {
+        trimmed.dropRight(1).toDouble / 1024.0
+      } else if (trimmed.endsWith("t")) {
+        trimmed.dropRight(1).toDouble * 1024.0 * 1024.0
       } else {
-        trimmed.toDouble / (1024.0 * 1024.0 * 1024.0)
+        trimmed.toDouble / (1024.0 * 1024.0)
       }
     }
-    memoryGb.map(Math.round(_).toInt).toOption
+    memoryGb.map(Math.round).toOption
   }
 
   private[core] def setExecutionAdditionalProperties(implicit spark: SparkSession, state: PipelineState): Unit = {
@@ -303,7 +303,7 @@ object AppRunner {
     // Get first executor and construct a string like:
     // C32M64 meaning 32 virtual CPUs and 64 GB of memory
     val cpus = getNumberOfExecutorCores(spark)
-    val memoryGb = getNumberOfExecutorMemoryGb(spark)
+    val memoryGb = Math.round(getNumberOfExecutorMemoryMb(spark).toDouble / 1024.0)
 
     state.setExecutorType(s"C${cpus}M$memoryGb")    
   }
