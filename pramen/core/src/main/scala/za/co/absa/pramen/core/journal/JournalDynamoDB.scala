@@ -196,7 +196,7 @@ class JournalDynamoDB private (
         val inputRecordCountOld = getN(JournalDynamoDB.ATTR_INPUT_RECORD_COUNT_OLD).flatMap(v => if (v < 0) None else Some(v))
 
         TaskCompleted(
-          taskId = item.get(JournalDynamoDB.ATTR_TASK_ID).s(),
+          taskId = getS(JournalDynamoDB.ATTR_TASK_ID).getOrElse(""),
           jobName = item.get(JournalDynamoDB.ATTR_JOB_NAME).s(),
           tableName = item.get(JournalDynamoDB.ATTR_TABLE_NAME).s(),
           periodBegin = LocalDate.parse(item.get(JournalDynamoDB.ATTR_PERIOD_BEGIN).s(), dateFormatter),
