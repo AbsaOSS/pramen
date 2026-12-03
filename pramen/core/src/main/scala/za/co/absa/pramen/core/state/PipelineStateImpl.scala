@@ -21,12 +21,14 @@ import com.fasterxml.jackson.module.scala.DefaultScalaModule
 import com.typesafe.config.Config
 import org.slf4j.{Logger, LoggerFactory}
 import sun.misc.Signal
+import za.co.absa.pramen.api.event.PramenEventListener
 import za.co.absa.pramen.api.status.RunStatus.{NoData, NotRan, Succeeded}
 import za.co.absa.pramen.api.status._
 import za.co.absa.pramen.api.{NotificationBuilder, PipelineInfo, PipelineNotificationTarget, RunMode}
 import za.co.absa.pramen.core.app.config.RuntimeConfig.{DRY_RUN, EMAIL_IF_NO_CHANGES, UNDERCOVER}
 import za.co.absa.pramen.core.app.config.{HookConfig, RuntimeConfig}
 import za.co.absa.pramen.core.config.Keys.{GOOD_THROUGHPUT_RPS, PIPELINE_DEFINITION_ID, WARN_THROUGHPUT_RPS}
+import za.co.absa.pramen.core.event.PramenEventListenerFactory
 import za.co.absa.pramen.core.exceptions.OsSignalException
 import za.co.absa.pramen.core.journal.Journal
 import za.co.absa.pramen.core.journal.model.Execution
@@ -58,6 +60,7 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
   private val sendEmailIfNoNewData: Boolean = conf.getBoolean(EMAIL_IF_NO_CHANGES)
   private val hookConfig = HookConfig.fromConfig(conf)
   private var pipelineNotificationTargets: Seq[PipelineNotificationTarget] = Seq.empty
+  private var pramenEventListeners: Seq[PramenEventListener] = Seq.empty
   private val batchId = Instant.now().toEpochMilli
   private val strictFailures = ConfigUtils.getOptionBoolean(conf, NOTIFICATION_STRICT_FAILURES_KEY).getOrElse(true)
 
@@ -96,6 +99,30 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
 
   private[core] def initNotificationTargets(): Unit = {
     pipelineNotificationTargets = PipelineNotificationTargetFactory.fromConfig(conf)
+
+    pipelineNotificationTargets.foreach { t =>
+      Try {
+        t.connect()
+      }.recover {
+        case NonFatal(ex) =>
+          log.error(s"Unable to initialize the pipeline notification target: ${t.getClass.getName}", ex)
+          pipelineNotificationFailures += PipelineNotificationFailure(t.getClass.getName, ex)
+      }
+    }
+  }
+
+  private[core] def initEventListeners(): Unit = {
+    pramenEventListeners = PramenEventListenerFactory.fromConfig(conf)
+
+    pramenEventListeners.foreach { l =>
+      Try {
+        l.connect()
+      }.recover {
+        case NonFatal(ex) =>
+          log.error(s"Unable to initialize the event listener: ${l.getClass.getName}", ex)
+          pipelineNotificationFailures += PipelineNotificationFailure(l.getClass.getName, ex)
+      }
+    }
   }
 
   override def getState: PipelineStateSnapshot = synchronized {
@@ -279,6 +306,16 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
     }
     sendNotificationEmail()
     TokenLockRegistry.releaseAllLocks()
+
+    pramenEventListeners.foreach(l => Try {
+      l.close()
+    })
+    pramenEventListeners = Seq.empty
+
+    pipelineNotificationTargets.foreach(l => Try {
+      l.close()
+    })
+    pipelineNotificationTargets = Seq.empty
   }
 
   private lazy val shutdownHook = new Thread() {
