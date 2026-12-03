@@ -738,7 +738,7 @@ class TaskRunnerBaseSuite extends AnyWordSpec with SparkTestBase with TextCompar
       hiveTable = hiveTable,
       jobNotificationTargets = jobNotificationTargets)
 
-    val tasks = infoDates.map(d => core.pipeline.Task(job, d, TaskRunReason.New))
+    val tasks = infoDates.map(d => core.pipeline.Task(java.util.UUID.randomUUID.toString, job, d, TaskRunReason.New))
 
     val runner = new TaskRunnerMultithreaded(conf, bookkeeper, journal, bulkLoadStateManager, tokenLockFactory, state, runtimeConfig, "app_123")
 

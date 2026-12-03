@@ -87,7 +87,7 @@ abstract class TaskRunnerBase(conf: Config,
   def runSequential(tasks: Seq[Task]): Future[Seq[RunStatus]]
 
   override def runJobTasks(job: Job, infoDates: Seq[TaskPreDef]): Future[Seq[RunStatus]] = {
-    val tasks = infoDates.map(p => Task(job, p.infoDate, p.reason))
+    val tasks = infoDates.map(p => Task(java.util.UUID.randomUUID.toString, job, p.infoDate, p.reason))
 
     if (job.allowRunningTasksInParallel) {
       val futures = runParallel(tasks)
@@ -103,7 +103,7 @@ abstract class TaskRunnerBase(conf: Config,
       RunStatus.NotRan
     } else {
       val started = Instant.now()
-      val task = Task(job, infoDate, TaskRunReason.OnRequest)
+      val task = Task(java.util.UUID.randomUUID.toString, job, infoDate, TaskRunReason.OnRequest)
       val result: TaskResult = validate(task, started) match {
         case Left(failedResult) => failedResult
         case Right(validationResult) => run(task, started, validationResult)
@@ -231,6 +231,7 @@ abstract class TaskRunnerBase(conf: Config,
     val runInfo = RunInfo(task.infoDate, now, now)
     val isTransient = task.job.outputTable.format.isTransient
     val taskResult = TaskResult(
+      task.id,
       task.job.taskDef,
       runStatus,
       Option(runInfo),
@@ -254,6 +255,7 @@ abstract class TaskRunnerBase(conf: Config,
     val isTransient = task.job.outputTable.format.isTransient
     val isLazy = task.job.outputTable.format.isLazy
     val taskResult = TaskResult(
+      task.id,
       task.job.taskDef,
       runStatus,
       Option(runInfo),
@@ -298,23 +300,23 @@ abstract class TaskRunnerBase(conf: Config,
             Right(validationResult)
           case NoData(isFailure) =>
             log.info(s"NO DATA available for the task: $outputTableName for date: ${task.infoDate}. isFailure = $isFailure")
-            Left(TaskResult(task.job.taskDef, RunStatus.NoData(isFailure), getRunInfo(task.infoDate, started), applicationId, isTransient, isRawFileBased, newSchemaRegistered = false, Nil, validationResult.dependencyWarnings, Nil, options))
+            Left(TaskResult(task.id, task.job.taskDef, RunStatus.NoData(isFailure), getRunInfo(task.infoDate, started), applicationId, isTransient, isRawFileBased, newSchemaRegistered = false, Nil, validationResult.dependencyWarnings, Nil, options))
           case InsufficientData(actual, expected, oldRecordCount) =>
             log.info(s"INSUFFICIENT DATA available for the task: $outputTableName for date: ${task.infoDate}. Expected = $expected, actual = $actual")
-            Left(TaskResult(task.job.taskDef, RunStatus.InsufficientData(actual, expected, oldRecordCount), getRunInfo(task.infoDate, started), applicationId, isTransient, isRawFileBased, newSchemaRegistered = false, Nil, validationResult.dependencyWarnings, Nil, options))
+            Left(TaskResult(task.id, task.job.taskDef, RunStatus.InsufficientData(actual, expected, oldRecordCount), getRunInfo(task.infoDate, started), applicationId, isTransient, isRawFileBased, newSchemaRegistered = false, Nil, validationResult.dependencyWarnings, Nil, options))
           case AlreadyRan =>
             if (runtimeConfig.isRerun) {
               log.info(s"RE-RUNNING the task: $outputTableName for date: ${task.infoDate}.")
               Right(validationResult)
             } else {
               log.info(s"SKIPPING already ran job: $outputTableName for date: ${task.infoDate}.")
-              Left(TaskResult(task.job.taskDef, RunStatus.NotRan, getRunInfo(task.infoDate, started), applicationId, isTransient, isRawFileBased, newSchemaRegistered = false, Nil, validationResult.dependencyWarnings, Nil, options))
+              Left(TaskResult(task.id, task.job.taskDef, RunStatus.NotRan, getRunInfo(task.infoDate, started), applicationId, isTransient, isRawFileBased, newSchemaRegistered = false, Nil, validationResult.dependencyWarnings, Nil, options))
             }
           case Skip(msg) =>
             log.info(s"SKIPPING job: $outputTableName for date: ${task.infoDate}. Reason: $msg")
-            Left(TaskResult(task.job.taskDef, RunStatus.Skipped(msg), getRunInfo(task.infoDate, started), applicationId, isTransient, isRawFileBased, newSchemaRegistered = false, Nil, validationResult.dependencyWarnings, Nil, options))
+            Left(TaskResult(task.id, task.job.taskDef, RunStatus.Skipped(msg), getRunInfo(task.infoDate, started), applicationId, isTransient, isRawFileBased, newSchemaRegistered = false, Nil, validationResult.dependencyWarnings, Nil, options))
           case FailedDependencies(isFailure, failures) =>
-            Left(TaskResult(task.job.taskDef, RunStatus.FailedDependencies(isFailure, failures), getRunInfo(task.infoDate, started), applicationId, isTransient, isRawFileBased, newSchemaRegistered = false, Nil, Nil, Nil, options))
+            Left(TaskResult(task.id, task.job.taskDef, RunStatus.FailedDependencies(isFailure, failures), getRunInfo(task.infoDate, started), applicationId, isTransient, isRawFileBased, newSchemaRegistered = false, Nil, Nil, Nil, options))
         }
         if (validationResult.dependencyWarnings.nonEmpty) {
           log.warn(s"$WARNING Validation of the task: $outputTableName for date: ${task.infoDate} has " +
@@ -322,7 +324,7 @@ abstract class TaskRunnerBase(conf: Config,
         }
         resultToReturn
       case Failure(ex) =>
-        Left(TaskResult(task.job.taskDef, RunStatus.ValidationFailed(ex), getRunInfo(task.infoDate, started), applicationId, isTransient, isRawFileBased, newSchemaRegistered = false, Nil, Nil, Nil, options))
+        Left(TaskResult(task.id, task.job.taskDef, RunStatus.ValidationFailed(ex), getRunInfo(task.infoDate, started), applicationId, isTransient, isRawFileBased, newSchemaRegistered = false, Nil, Nil, Nil, options))
     }
   }
 
@@ -359,20 +361,20 @@ abstract class TaskRunnerBase(conf: Config,
                 Right(status.copy(warnings = reason.warnings))
               case Reason.NotReady(msg) =>
                 log.info(s"NOT READY validation failure for the task: $outputTableName for date: ${task.infoDate}. Reason: $msg")
-                Left(TaskResult(task.job.taskDef, RunStatus.ValidationFailed(new ReasonException(Reason.NotReady(msg), msg)), getRunInfo(task.infoDate, started), applicationId, isTransient, isRawFileBased, newSchemaRegistered = false, Nil, status.dependencyWarnings, Nil, Map.empty))
+                Left(TaskResult(task.id, task.job.taskDef, RunStatus.ValidationFailed(new ReasonException(Reason.NotReady(msg), msg)), getRunInfo(task.infoDate, started), applicationId, isTransient, isRawFileBased, newSchemaRegistered = false, Nil, status.dependencyWarnings, Nil, Map.empty))
               case Reason.Skip(msg) =>
                 log.info(s"SKIP validation failure for the task: $outputTableName for date: ${task.infoDate}. Reason: $msg")
                 if (bookkeeper.getLatestDataChunk(outputTableName, task.infoDate).isEmpty) {
                   val isTransient = task.job.outputTable.format.isTransient
                   bookkeeper.setRecordCount(outputTableName, task.infoDate, status.inputRecordsCount.getOrElse(0L), 0, None, started.getEpochSecond, Instant.now().getEpochSecond, isTransient)
                 }
-                Left(TaskResult(task.job.taskDef, RunStatus.Skipped(msg), getRunInfo(task.infoDate, started), applicationId, isTransient, isRawFileBased, newSchemaRegistered = false, Nil, status.dependencyWarnings, Nil, options))
+                Left(TaskResult(task.id, task.job.taskDef, RunStatus.Skipped(msg), getRunInfo(task.infoDate, started), applicationId, isTransient, isRawFileBased, newSchemaRegistered = false, Nil, status.dependencyWarnings, Nil, options))
               case Reason.SkipOnce(msg) =>
                 log.info(s"SKIP today validation failure for the task: $outputTableName for date: ${task.infoDate}. Reason: $msg")
-                Left(TaskResult(task.job.taskDef, RunStatus.Skipped(msg), getRunInfo(task.infoDate, started), applicationId, isTransient, isRawFileBased, newSchemaRegistered = false, Nil, status.dependencyWarnings, Nil, options))
+                Left(TaskResult(task.id, task.job.taskDef, RunStatus.Skipped(msg), getRunInfo(task.infoDate, started), applicationId, isTransient, isRawFileBased, newSchemaRegistered = false, Nil, status.dependencyWarnings, Nil, options))
             }
           case Failure(ex) =>
-            Left(TaskResult(task.job.taskDef, RunStatus.ValidationFailed(ex), getRunInfo(task.infoDate, started), applicationId, isTransient, isRawFileBased, newSchemaRegistered = false, Nil, status.dependencyWarnings, Nil, options))
+            Left(TaskResult(task.id, task.job.taskDef, RunStatus.ValidationFailed(ex), getRunInfo(task.infoDate, started), applicationId, isTransient, isRawFileBased, newSchemaRegistered = false, Nil, status.dependencyWarnings, Nil, options))
         }
     }
   }
@@ -477,7 +479,8 @@ abstract class TaskRunnerBase(conf: Config,
           }
         }
 
-        TaskResult(task.job.taskDef,
+        TaskResult(task.id,
+          task.job.taskDef,
           RunStatus.Succeeded(recordCountOldOpt,
             stats.recordCount,
             stats.recordCountAppended,
@@ -509,7 +512,8 @@ abstract class TaskRunnerBase(conf: Config,
       case Success(result) =>
         result
       case Failure(ex) =>
-        TaskResult(task.job.taskDef,
+        TaskResult(task.id,
+          task.job.taskDef,
           RunStatus.Failed(ex),
           getRunInfo(task.infoDate, started),
           applicationId,
@@ -600,6 +604,7 @@ abstract class TaskRunnerBase(conf: Config,
       val target = notificationTarget.target
 
       val notification = status.TaskResult(
+        task.id,
         task.job.taskDef,
         result.runStatus,
         result.runInfo,

@@ -23,6 +23,7 @@ trait JournalTable {
   import profile.api._
 
   class JournalRecords(tag: Tag) extends Table[JournalTask](tag, "journal") {
+    def taskId = column[Option[String]]("task_id", O.Length(40))
     def jobName = column[String]("job_name", O.Length(200))
     def pramenTableName = column[String]("watcher_table_name", O.Length(255))
     def periodBegin = column[String]("period_begin", O.Length(20))
@@ -48,26 +49,26 @@ trait JournalTable {
     def additionalPartitions = column[Option[String]]("additional_partitions")
 
     def * = (
-      (jobName, pramenTableName, periodBegin, periodEnd,
+      (taskId, jobName, pramenTableName, periodBegin, periodEnd,
         informationDate, inputRecordCount, inputRecordCountOld, outputRecordCount,
         outputRecordCountOld, appendedRecordCount, outputSize, startedAt),
       (finishedAt, status, failureReason, sparkApplicationId, pipelineId, pipelineName,
         environmentName, tenant, country, batchId, additionalPartitions)
     ).<>[JournalTask](
       {
-        case ((jobName, pramenTableName, periodBegin, periodEnd,
+        case ((taskId, jobName, pramenTableName, periodBegin, periodEnd,
         informationDate, inputRecordCount, inputRecordCountOld, outputRecordCount,
         outputRecordCountOld, appendedRecordCount, outputSize, startedAt),
         (finishedAt, status, failureReason, sparkApplicationId, pipelineId, pipelineName,
         environmentName, tenant, country, batchId, additionalPartitions)) =>
-          JournalTask(jobName, pramenTableName, periodBegin, periodEnd,
+          JournalTask(taskId.getOrElse(""), jobName, pramenTableName, periodBegin, periodEnd,
             informationDate, inputRecordCount, inputRecordCountOld, outputRecordCount,
             outputRecordCountOld, appendedRecordCount, outputSize, startedAt,
             finishedAt, status, failureReason, sparkApplicationId, pipelineId, pipelineName,
             environmentName, tenant, country, batchId, additionalPartitions)
       },
       (t: JournalTask) => Some((
-        (t.jobName, t.pramenTableName, t.periodBegin, t.periodEnd,
+        (Option(t.taskId), t.jobName, t.pramenTableName, t.periodBegin, t.periodEnd,
           t.informationDate, t.inputRecordCount, t.inputRecordCountOld, t.outputRecordCount,
           t.outputRecordCountOld, t.appendedRecordCount, t.outputSize, t.startedAt),
         (t.finishedAt, t.status, t.failureReason, t.sparkApplicationId, t.pipelineId, t.pipelineName,

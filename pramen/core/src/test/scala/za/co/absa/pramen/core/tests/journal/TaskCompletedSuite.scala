@@ -46,8 +46,9 @@ class TaskCompletedSuite extends AnyWordSpec {
       val now = Instant.now()
       val job = new JobSpy()
       val runReason = TaskRunReason.Update
-      val task = Task(job, infoDate, runReason)
+      val task = Task(java.util.UUID.randomUUID.toString, job, infoDate, runReason)
       val taskResult = TaskResult(
+        task.id,
         job.taskDef,
         RunStatus.Succeeded(Some(1000), Some(2000), None, Some(3000), runReason, Nil, Nil, Nil, Nil),
         Some(RunInfo(infoDate, now.minusSeconds(10), now)),
@@ -61,6 +62,7 @@ class TaskCompletedSuite extends AnyWordSpec {
         Map.empty)
       val taskCompleted = TaskCompleted.fromTaskResult(task, taskResult, pipelineInfo)
 
+      assert(taskCompleted.taskId == task.id)
       assert(taskCompleted.jobName == job.name)
       assert(taskCompleted.tableName == job.outputTable.name)
       assert(taskCompleted.periodBegin == infoDate)
@@ -86,8 +88,9 @@ class TaskCompletedSuite extends AnyWordSpec {
       val now = Instant.now()
       val job = new JobSpy()
       val runReason = TaskRunReason.Update
-      val task = Task(job, infoDate, runReason)
+      val task = Task(java.util.UUID.randomUUID.toString, job, infoDate, runReason)
       val taskResult = TaskResult(
+        task.id,
         job.taskDef,
         RunStatus.Failed(new IllegalStateException("Dummy Exception")),
         None,

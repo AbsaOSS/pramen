@@ -19,6 +19,7 @@ package za.co.absa.pramen.api.status
 import za.co.absa.pramen.api.SchemaDifference
 
 case class TaskResult(
+                       taskId: String,
                        taskDef: TaskDef,
                        runStatus: RunStatus,
                        runInfo: Option[RunInfo],

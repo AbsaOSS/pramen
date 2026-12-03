@@ -84,6 +84,7 @@ class JournalDynamoDB private (
     itemBuilder += (JournalDynamoDB.ATTR_FINISHED_AT -> AttributeValue.builder().n(entry.finishedAt.toString).build())
 
     // Attributes
+    itemBuilder += (JournalDynamoDB.ATTR_TASK_ID -> AttributeValue.builder().s(entry.taskId).build())
     itemBuilder += (JournalDynamoDB.ATTR_TABLE_NAME -> AttributeValue.builder().s(entry.tableName).build())
     itemBuilder += (JournalDynamoDB.ATTR_PERIOD_BEGIN -> AttributeValue.builder().s(periodBegin).build())
     itemBuilder += (JournalDynamoDB.ATTR_PERIOD_END -> AttributeValue.builder().s(periodEnd).build())
@@ -195,6 +196,7 @@ class JournalDynamoDB private (
         val inputRecordCountOld = getN(JournalDynamoDB.ATTR_INPUT_RECORD_COUNT_OLD).flatMap(v => if (v < 0) None else Some(v))
 
         TaskCompleted(
+          taskId = item.get(JournalDynamoDB.ATTR_TASK_ID).s(),
           jobName = item.get(JournalDynamoDB.ATTR_JOB_NAME).s(),
           tableName = item.get(JournalDynamoDB.ATTR_TABLE_NAME).s(),
           periodBegin = LocalDate.parse(item.get(JournalDynamoDB.ATTR_PERIOD_BEGIN).s(), dateFormatter),
@@ -387,6 +389,7 @@ object JournalDynamoDB {
   val ATTR_EXEC_ADDITIONAL_OPTIONS = "additional_options"
 
   // Attribute names for journal table
+  val ATTR_TASK_ID = "task_id"
   val ATTR_JOB_NAME = "job_name"
   val ATTR_TABLE_NAME = "table_name"
   val ATTR_PERIOD_BEGIN = "period_begin"

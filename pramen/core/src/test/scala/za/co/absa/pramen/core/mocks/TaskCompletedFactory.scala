@@ -23,7 +23,8 @@ import za.co.absa.pramen.core.journal.model.TaskCompleted
 import java.time.LocalDate
 
 object TaskCompletedFactory {
-  def getTaskCompleted(jobName: String = "DummyJob",
+  def getTaskCompleted(taskId: String = java.util.UUID.randomUUID.toString,
+                       jobName: String = "DummyJob",
                        tableName: String = "DummyTable",
                        periodBegin: LocalDate = LocalDate.of(2020, 12, 9),
                        periodEnd: LocalDate = LocalDate.of(2020, 12, 9),
@@ -47,6 +48,7 @@ object TaskCompletedFactory {
                        batchId: Long = 123L,
                        additionalPartitions: String = ""): TaskCompleted = {
     model.TaskCompleted(
+      taskId,
       jobName,
       tableName,
       periodBegin,

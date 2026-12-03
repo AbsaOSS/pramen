@@ -76,6 +76,7 @@ class ConcurrentJobRunnerSpy(includeFails: Boolean = false,
       }
 
       val taskResult = TaskResult(
+        java.util.UUID.randomUUID.toString,
         job.taskDef,
         status,
         Some(RunInfo(infoDate, started, finished)),

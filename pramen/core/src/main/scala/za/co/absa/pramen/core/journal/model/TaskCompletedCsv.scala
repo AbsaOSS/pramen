@@ -17,6 +17,7 @@
 package za.co.absa.pramen.core.journal.model
 
 case class TaskCompletedCsv(
+                             taskId: String,
                              jobName: String,
                              tableName: String,
                              periodBegin: String,
