@@ -24,6 +24,7 @@ import za.co.absa.pramen.core.pipeline.Task
 import java.time.{Instant, LocalDate}
 
 case class TaskCompleted(
+                          taskId: String,
                           jobName: String,
                           tableName: String,
                           periodBegin: LocalDate,
@@ -68,6 +69,7 @@ object TaskCompleted {
     }
 
     TaskCompleted(
+      task.id,
       task.job.name,
       task.job.outputTable.name,
       task.infoDate,

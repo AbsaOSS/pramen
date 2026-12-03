@@ -17,6 +17,7 @@
 package za.co.absa.pramen.core.journal.model
 
 case class JournalTask(
+                          taskId: String,
                           jobName: String,
                           pramenTableName: String,
                           periodBegin: String,

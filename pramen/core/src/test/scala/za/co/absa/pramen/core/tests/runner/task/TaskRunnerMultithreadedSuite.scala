@@ -165,6 +165,6 @@ class TaskRunnerMultithreadedSuite extends AnyWordSpec {
   def getTask: Task = {
     val job = new JobSpy
 
-    Task(job, infoDate, TaskRunReason.New)
+    Task(java.util.UUID.randomUUID.toString, job, infoDate, TaskRunReason.New)
   }
 }

@@ -68,6 +68,7 @@ class JournalHadoopCsv(journalPath: String)
       .as[TaskCompletedCsv]
       .collect()
       .map(v => model.TaskCompleted(
+        taskId = removeSeparator(v.taskId),
         jobName = removeSeparator(v.jobName),
         tableName = removeSeparator(v.tableName),
         periodBegin = LocalDate.parse(v.periodBegin, dateFormatter),
@@ -116,7 +117,8 @@ class JournalHadoopCsv(journalPath: String)
     val appendedRecordCount = t.appendedRecordCount.map(_.toString).getOrElse("")
     val outputSize = t.outputSize.map(_.toString).getOrElse("")
 
-    val record = removeSeparators(t.jobName) ::
+    val record = removeSeparators(t.taskId) ::
+      removeSeparators(t.jobName) ::
       removeSeparators(t.tableName) ::
       periodBegin ::
       periodEnd ::

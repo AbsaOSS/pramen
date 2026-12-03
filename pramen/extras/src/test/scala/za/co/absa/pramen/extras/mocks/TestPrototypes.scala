@@ -48,6 +48,7 @@ object TestPrototypes {
   val taskStatus: RunStatus = RunStatus.Succeeded(None, Some(100), None, None, TaskRunReason.New, Seq.empty, Seq.empty, Seq.empty, Seq.empty)
 
   val taskNotification: TaskResult = TaskResult(
+    "abcd1",
     TaskDef(
       "Dummy Job",
       JobType.Transformation("dummy_class"),

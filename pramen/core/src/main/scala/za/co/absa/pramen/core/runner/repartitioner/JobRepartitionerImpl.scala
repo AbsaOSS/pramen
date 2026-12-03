@@ -51,6 +51,7 @@ class JobRepartitionerImpl(bulkLoadCurrent: BulkRunConfig,
         log.info(s"${Emoji.FAILURE} The repartition job has FAILED (${job.taskDef.outputTable.name} for ${bulkLoadCurrent.dataDateFrom}..${bulkLoadCurrent.dataDateTo}). Elapsed time: ${TimeUtils.getElapsedTimeStr(start, finish)}")
         Seq(
           TaskResult(
+            java.util.UUID.randomUUID.toString, // When job fails before creating individual tasks, task id is generated here
             getRepartitionTaskDef(job),
             RunStatus.Failed(ex),
             Some(RunInfo(bulkLoadCurrent.outputInfoDate, start, finish)),
@@ -129,6 +130,7 @@ class JobRepartitionerImpl(bulkLoadCurrent: BulkRunConfig,
           val recordCount = metastore.getTable(outputTable, Some(bulkLoadCurrent.dataDateFrom), Some(bulkLoadCurrent.dataDateTo)).count()
           Seq(
             TaskResult(
+              java.util.UUID.randomUUID.toString,
               getRepartitionTaskDef(job),
               Succeeded(None, Some(recordCount), None, None, OnRequest, Seq.empty, Seq.empty, Seq.empty, Seq.empty),
               Some(RunInfo(bulkLoadCurrent.outputInfoDate, start, finish)),
@@ -146,6 +148,7 @@ class JobRepartitionerImpl(bulkLoadCurrent: BulkRunConfig,
           log.info(s"${Emoji.WARNING} The repartition job has SKIPPED because repartitioning is not supported ($outputTable for ${bulkLoadCurrent.dataDateFrom}..${bulkLoadCurrent.dataDateTo}). Elapsed time: ${TimeUtils.getElapsedTimeStr(start, finish)}")
           Seq(
             TaskResult(
+              java.util.UUID.randomUUID.toString,
               getRepartitionTaskDef(job),
               Skipped("Not supported for this storage type", isWarning = true),
               Some(RunInfo(bulkLoadCurrent.outputInfoDate, start, finish)),
@@ -164,6 +167,7 @@ class JobRepartitionerImpl(bulkLoadCurrent: BulkRunConfig,
         log.info(s"${Emoji.WARNING} The repartition job has SKIPPED because it was already processed ($outputTable for ${bulkLoadCurrent.dataDateFrom}..${bulkLoadCurrent.dataDateTo}). Elapsed time: ${TimeUtils.getElapsedTimeStr(start, finish)}")
         Seq(
           TaskResult(
+            java.util.UUID.randomUUID.toString,
             getRepartitionTaskDef(job),
             Skipped("Already processed", isWarning = false),
             Some(RunInfo(bulkLoadCurrent.outputInfoDate, start, finish)),
@@ -189,6 +193,7 @@ class JobRepartitionerImpl(bulkLoadCurrent: BulkRunConfig,
       log.info(s"${Emoji.WARNING} The repartition job has SKIPPED ($outputTable for ${bulkLoadCurrent.dataDateFrom}..${bulkLoadCurrent.dataDateTo}). Elapsed time: ${TimeUtils.getElapsedTimeStr(start, finish)}. Reason: $reason")
       Seq(
         TaskResult(
+          java.util.UUID.randomUUID.toString,
           getRepartitionTaskDef(job),
           Skipped(reason, isWarning = true),
           Some(RunInfo(bulkLoadCurrent.outputInfoDate, start, finish)),

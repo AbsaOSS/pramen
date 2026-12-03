@@ -22,7 +22,8 @@ import za.co.absa.pramen.api.status._
 import java.time.{Instant, LocalDate}
 
 object TaskNotificationFactory {
-  def getDummyTaskNotification(taskDef: TaskDef = TaskDefFactory.getDummyTaskNotification(),
+  def getDummyTaskNotification(taskId: String = java.util.UUID.randomUUID.toString,
+                               taskDef: TaskDef = TaskDefFactory.getDummyTaskNotification(),
                                runInfo: Option[RunInfo] = Some(RunInfo(
                                  LocalDate.of(2022, 2, 18),
                                  Instant.ofEpochMilli(1613600000000L),
@@ -37,7 +38,8 @@ object TaskNotificationFactory {
                                dependencyWarnings: Seq[DependencyWarning] = Seq.empty,
                                notificationTargetErrors: Seq[NotificationFailure] = Seq.empty,
                                options: Map[String, String] = Map.empty[String, String]): TaskResult = {
-    TaskResult(taskDef,
+    TaskResult(taskId,
+      taskDef,
       status,
       runInfo,
       applicationId,

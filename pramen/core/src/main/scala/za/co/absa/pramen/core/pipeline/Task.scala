@@ -21,6 +21,7 @@ import za.co.absa.pramen.api.status.TaskRunReason
 import java.time.LocalDate
 
 case class Task(
+                 id: String,
                  job: Job,
                  infoDate: LocalDate,
                  reason: TaskRunReason

@@ -47,7 +47,9 @@ class JournalJdbc(db: Database, slickProfile: JdbcProfile) extends Journal {
     val periodEnd = entry.periodEnd.format(dateFormatter)
     val infoDate = entry.informationDate.format(dateFormatter)
 
-    val journalTask = JournalTask(entry.jobName,
+    val journalTask = JournalTask(
+      entry.taskId,
+      entry.jobName,
       entry.tableName,
       periodBegin,
       periodEnd,
@@ -102,6 +104,7 @@ class JournalJdbc(db: Database, slickProfile: JdbcProfile) extends Journal {
       val recordCountOpt = if (v.inputRecordCount < 0) None else Option(v.inputRecordCount)
       val recordCountOldOpt = if (v.inputRecordCountOld < 0) None else Option(v.inputRecordCountOld)
       model.TaskCompleted(
+        taskId = v.taskId,
         jobName = v.jobName,
         tableName = v.pramenTableName,
         periodBegin = LocalDate.parse(v.periodBegin, dateFormatter),
