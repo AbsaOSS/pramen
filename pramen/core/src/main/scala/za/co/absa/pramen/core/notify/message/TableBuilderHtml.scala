@@ -58,6 +58,8 @@ class TableBuilderHtml extends TableBuilder {
       s"<td$clazz$align>${c.text}</td>"
     }.mkString(s"<tr$rowClass>", "\n", "</tr>")
 
+    if (numberOfColumns == 0)
+      numberOfColumns = row.size
     body += rowHtml
 
     this
