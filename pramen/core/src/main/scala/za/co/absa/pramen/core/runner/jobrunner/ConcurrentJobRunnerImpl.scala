@@ -116,7 +116,7 @@ class ConcurrentJobRunnerImpl(runtimeConfig: RuntimeConfig,
   private[core] def sendFailure(ex: Throwable, job: Job, isTransient: Boolean): Unit = {
     completedJobsChannel.send((job,
       TaskResult(
-        java.util.UUID.randomUUID.toString, // When job fails before creating individual tasks, task id is generated here
+        java.util.UUID.randomUUID, // When job fails before creating individual tasks, task id is generated here
         job.taskDef,
         RunStatus.Failed(ex),
         None,

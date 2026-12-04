@@ -20,9 +20,10 @@ import za.co.absa.pramen.api.SchemaDifference
 import za.co.absa.pramen.api.status._
 
 import java.time.{Instant, LocalDate}
+import java.util.UUID
 
 object TaskNotificationFactory {
-  def getDummyTaskNotification(taskId: String = java.util.UUID.randomUUID.toString,
+  def getDummyTaskNotification(taskId: UUID = UUID.fromString("00000000-0000-0000-0000-000000000000"),
                                taskDef: TaskDef = TaskDefFactory.getDummyTaskNotification(),
                                runInfo: Option[RunInfo] = Some(RunInfo(
                                  LocalDate.of(2022, 2, 18),

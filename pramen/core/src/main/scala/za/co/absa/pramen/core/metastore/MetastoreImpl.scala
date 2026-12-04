@@ -37,6 +37,7 @@ import za.co.absa.pramen.core.utils.ConfigUtils
 import za.co.absa.pramen.core.utils.hive.{HiveFormat, HiveHelper}
 
 import java.time.{Instant, LocalDate}
+import java.util.UUID
 import scala.collection.mutable
 import scala.collection.mutable.ListBuffer
 import scala.util.control.NonFatal
@@ -45,6 +46,7 @@ class MetastoreImpl(appConfig: Config,
                     tableDefsIn: Seq[MetaTable],
                     bookkeeper: Bookkeeper,
                     metadata: MetadataManager,
+                    pipelineId: UUID,
                     batchId: Long,
                     isRerun: Boolean,
                     skipBookKeepingUpdates: Boolean)(implicit spark: SparkSession) extends Metastore {
@@ -232,7 +234,7 @@ class MetastoreImpl(appConfig: Config,
 
     if (needAddPartition) {
       if (mt.hivePreferAddPartition && mt.format.isInstanceOf[DataFormat.Parquet]) {
-        val location = new Path(effectivePath, s"${mt.infoDateColumn}=${infoDate}")
+        val location = new Path(effectivePath, s"${mt.infoDateColumn}=$infoDate")
         log.info(s"The table '$fullTableName' exists. Adding partition '$location'...")
         hiveHelper.addPartition(mt.hiveConfig.database, hiveTable, Seq(mt.infoDateColumn), Seq(infoDate.toString), location.toString)
       } else {
@@ -248,11 +250,11 @@ class MetastoreImpl(appConfig: Config,
     MetastorePersistence.fromMetaTable(mt, appConfig, batchId = batchId).getStats(infoDate, onlyForCurrentBatchId = false)
   }
 
-  override def getMetastoreReader(tables: Seq[String], outputTable: String, infoDate: LocalDate, runReason: TaskRunReason, readMode: ReaderMode): MetastoreReader = {
+  override def getMetastoreReader(tables: Seq[String], outputTable: String, infoDate: LocalDate, runReason: TaskRunReason, readMode: ReaderMode, taskId: UUID): MetastoreReader = {
     if (readMode == ReaderMode.Batch)
-      new MetastoreReaderBatchImpl(this, metadata, bookkeeper, tables, infoDate, batchId, runReason)
+      new MetastoreReaderBatchImpl(this, metadata, bookkeeper, tables, infoDate, pipelineId, taskId, batchId, runReason)
     else
-      new MetastoreReaderIncrementalImpl(this, metadata, bookkeeper, tables, outputTable, infoDate, batchId, runReason, readMode, isRerun)
+      new MetastoreReaderIncrementalImpl(this, metadata, bookkeeper, tables, outputTable, infoDate, pipelineId, taskId, batchId, runReason, readMode, isRerun)
   }
 
   override def setTableIncremental(table: String): Unit = {
@@ -369,6 +371,7 @@ class MetastoreImpl(appConfig: Config,
       tableDefsIn = newTables,
       bookkeeper = bookkeeper,
       metadata = metadata,
+      pipelineId = pipelineId,
       batchId = batchId,
       isRerun = isRerun,
       skipBookKeepingUpdates = skipBookKeepingUpdates)
@@ -385,6 +388,7 @@ object MetastoreImpl {
                  infoDateConfig: InfoDateConfig,
                  bookkeeper: Bookkeeper,
                  metadataManager: MetadataManager,
+                 pipelineId: UUID,
                  batchId: Long)(implicit spark: SparkSession): MetastoreImpl = {
     val tableDefs = MetaTable.fromConfig(conf, infoDateConfig, METASTORE_KEY)
 
@@ -392,6 +396,7 @@ object MetastoreImpl {
       tableDefs,
       bookkeeper,
       metadataManager,
+      pipelineId,
       batchId,
       runtimeConfig.isRerun,
       runtimeConfig.isUndercover)

@@ -174,7 +174,7 @@ class OrchestratorImpl extends Orchestrator {
         val isFailure = hasNonPassiveNonOptionalDeps(job, missingTables)
 
         val taskResult = TaskResult(
-          java.util.UUID.randomUUID.toString, // When job fails before creating individual tasks, task id is generated here
+          java.util.UUID.randomUUID, // When job fails before creating individual tasks, task id is generated here
           job.taskDef,
           RunStatus.MissingDependencies(isFailure, missingTables),
           None,

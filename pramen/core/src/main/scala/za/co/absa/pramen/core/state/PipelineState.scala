@@ -16,11 +16,16 @@
 
 package za.co.absa.pramen.core.state
 
+import za.co.absa.pramen.api.event.PramenEvent
 import za.co.absa.pramen.api.status.{PipelineStateSnapshot, TaskResult}
 import za.co.absa.pramen.core.journal.Journal
 
+import java.util.UUID
+
 trait PipelineState extends AutoCloseable {
   def getState: PipelineStateSnapshot
+
+  def getPipelineId: UUID
 
   def getBatchId: Long
 
@@ -55,4 +60,7 @@ trait PipelineState extends AutoCloseable {
   def addTaskCompletion(statuses: Seq[TaskResult]): Unit
 
   def getExitCode: Int
+
+  /** Sends an event to event listeners. This method is guaranteed not to throw any non-fatal exceptions. */
+  def sendPramenEvent(event: PramenEvent): Unit
 }

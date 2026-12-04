@@ -23,7 +23,7 @@ import za.co.absa.pramen.core.utils.ClassLoaderUtils
 import scala.collection.JavaConverters._
 
 object PramenEventListenerFactory {
-  val TASK_EVENT_LISTENER_CLASSES_KEY = "pramen.task.event.listener.classes"
+  val TASK_EVENT_LISTENER_CLASSES_KEY = "pramen.event.listener.classes"
 
   def fromConfig(conf: Config): Seq[PramenEventListener] = {
     if (conf.hasPath(TASK_EVENT_LISTENER_CLASSES_KEY)) {

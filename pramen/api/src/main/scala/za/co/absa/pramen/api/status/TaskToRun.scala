@@ -17,9 +17,10 @@
 package za.co.absa.pramen.api.status
 
 import java.time.LocalDate
+import java.util.UUID
 
 case class TaskToRun(
-                      taskId: String,
+                      taskId: UUID,
                       taskDef: TaskDef,
                       infoDate: LocalDate,
                       reason: TaskRunReason

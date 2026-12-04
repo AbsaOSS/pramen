@@ -26,6 +26,7 @@ import za.co.absa.pramen.core.metastore.model.MetaTable
 import za.co.absa.pramen.core.runner.splitter.ScheduleStrategy
 
 import java.time.{Instant, LocalDate}
+import java.util.UUID
 
 trait Job {
   val name: String
@@ -57,6 +58,7 @@ trait Job {
     */
   def preRunCheck(infoDate: LocalDate,
                   runReason: TaskRunReason,
+                  taskId: UUID,
                   conf: Config): JobPreRunResult
 
   /**
@@ -64,6 +66,7 @@ trait Job {
     */
   def validate(infoDate: LocalDate,
                runReason: TaskRunReason,
+               taskId: UUID,
                conf: Config): Reason
 
   /**
@@ -71,6 +74,7 @@ trait Job {
     */
   def run(infoDate: LocalDate,
           runReason: TaskRunReason,
+          taskId: UUID,
           conf: Config): RunResult
 
   /**
@@ -78,6 +82,7 @@ trait Job {
     */
   def postProcessing(df: DataFrame,
                      infoDate: LocalDate,
+                     taskId: UUID,
                      conf: Config): DataFrame
 
   /**
@@ -87,6 +92,7 @@ trait Job {
     *
     * @param df               The dataframe with all transformations and projections applied.
     * @param infoDate         The information date for the partitioning.
+    * @param taskId           And unique ID of teh task
     * @param conf             The job configuration.
     * @param jobStarted       The time when the job started.
     * @param inputRecordCount The number of records in the input dataframe if is was already determined.
@@ -95,6 +101,7 @@ trait Job {
   def save(df: DataFrame,
            infoDate: LocalDate,
            runReason: TaskRunReason,
+           taskId: UUID,
            conf: Config,
            jobStarted: Instant,
            inputRecordCount: Option[Long]): SaveResult

@@ -16,9 +16,10 @@
 
 package za.co.absa.pramen.api
 
-import za.co.absa.pramen.api.status.{PipelineNotificationFailure, PipelineStatus, RuntimeInfo}
+import za.co.absa.pramen.api.status.{PipelineNotificationFailure, PipelineStatus, PramenEventListenerFailure, RuntimeInfo}
 
 import java.time.Instant
+import java.util.UUID
 
 case class PipelineInfo(
                          pipelineName: String,
@@ -32,7 +33,8 @@ case class PipelineInfo(
                          status: PipelineStatus,
                          failureException: Option[Throwable],
                          pipelineNotificationFailures: Seq[PipelineNotificationFailure],
-                         pipelineId: String,
+                         eventListenerFailures: Seq[PramenEventListenerFailure],
+                         pipelineId: UUID,
                          tenant: Option[String],
                          country: Option[String],
                          batchId: Long

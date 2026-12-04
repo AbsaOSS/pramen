@@ -24,6 +24,7 @@ import za.co.absa.pramen.core.MetaTableDefFactory
 import za.co.absa.pramen.core.metadata.MetadataManagerNull
 
 import java.time.LocalDate
+import java.util.UUID
 
 class MetastoreReaderMock(tables: Seq[(String, DataFrame)], infoDate: LocalDate) extends MetastoreReader {
   private val metadata = new MetadataManagerNull(false)
@@ -72,6 +73,10 @@ class MetastoreReaderMock(tables: Seq[(String, DataFrame)], infoDate: LocalDate)
   override def getRunReason: TaskRunReason = TaskRunReason.New
 
   override def isIncremental: Boolean = false
+
+  override def pipelineId: UUID = UUID.fromString("00000000-0000-0000-0000-000000000001")
+
+  override def taskId: UUID = UUID.fromString("00000000-0000-0000-0000-000000000002")
 
   override def batchId: Long = 123L
 }

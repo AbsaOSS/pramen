@@ -27,6 +27,7 @@ import za.co.absa.pramen.core.pipeline._
 import za.co.absa.pramen.core.runner.splitter.ScheduleStrategy
 
 import java.time.{Instant, LocalDate}
+import java.util.UUID
 
 class JobBaseDummy(operationDef: OperationDef,
                    jobNotificationTargets: Seq[JobNotificationTarget],
@@ -38,17 +39,17 @@ class JobBaseDummy(operationDef: OperationDef,
 
   override val outputsToMetastore: Boolean = true
 
-  override def preRunCheckJob(infoDate: LocalDate, runReason: TaskRunReason, jobConfig: Config, dependencyWarnings: Seq[DependencyWarning]): JobPreRunResult = {
+  override def preRunCheckJob(infoDate: LocalDate, runReason: TaskRunReason, taskId: UUID, jobConfig: Config, dependencyWarnings: Seq[DependencyWarning]): JobPreRunResult = {
     JobPreRunResult(null, None, dependencyWarnings, Seq.empty[String])
   }
 
   override val scheduleStrategy: ScheduleStrategy = null
 
-  override def validate(infoDate: LocalDate, runReason: TaskRunReason, conf: Config): Reason = null
+  override def validate(infoDate: LocalDate, runReason: TaskRunReason, taskId: UUID, conf: Config): Reason = null
 
-  override def run(infoDate: LocalDate, runReason: TaskRunReason, conf: Config): RunResult = null
+  override def run(infoDate: LocalDate, runReason: TaskRunReason, taskId: UUID, conf: Config): RunResult = null
 
-  override def postProcessing(df: DataFrame, infoDate: LocalDate, conf: Config): DataFrame = null
+  override def postProcessing(df: DataFrame, infoDate: LocalDate, taskId: UUID, conf: Config): DataFrame = null
 
-  override def save(df: DataFrame, infoDate: LocalDate, runReason: TaskRunReason, conf: Config, jobStarted: Instant, inputRecordCount: Option[Long]): SaveResult = null
+  override def save(df: DataFrame, infoDate: LocalDate, runReason: TaskRunReason, taskId: UUID, conf: Config, jobStarted: Instant, inputRecordCount: Option[Long]): SaveResult = null
 }

@@ -21,6 +21,7 @@ import org.apache.spark.sql.functions.lit
 import org.apache.spark.sql.{DataFrame, SparkSession}
 import org.slf4j.LoggerFactory
 import za.co.absa.pramen.api._
+import za.co.absa.pramen.api.event.PramenEvent
 import za.co.absa.pramen.api.jobdef.Schedule
 import za.co.absa.pramen.api.lock.TokenLockFactory
 import za.co.absa.pramen.api.status._
@@ -87,7 +88,7 @@ abstract class TaskRunnerBase(conf: Config,
   def runSequential(tasks: Seq[Task]): Future[Seq[RunStatus]]
 
   override def runJobTasks(job: Job, infoDates: Seq[TaskPreDef]): Future[Seq[RunStatus]] = {
-    val tasks = infoDates.map(p => Task(java.util.UUID.randomUUID.toString, job, p.infoDate, p.reason))
+    val tasks = infoDates.map(p => Task(java.util.UUID.randomUUID, job, p.infoDate, p.reason))
 
     if (job.allowRunningTasksInParallel) {
       val futures = runParallel(tasks)
@@ -103,7 +104,10 @@ abstract class TaskRunnerBase(conf: Config,
       RunStatus.NotRan
     } else {
       val started = Instant.now()
-      val task = Task(java.util.UUID.randomUUID.toString, job, infoDate, TaskRunReason.OnRequest)
+      val task = Task(java.util.UUID.randomUUID, job, infoDate, TaskRunReason.OnRequest)
+
+      onTaskStart(task, started)
+
       val result: TaskResult = validate(task, started) match {
         case Left(failedResult) => failedResult
         case Right(validationResult) => run(task, started, validationResult)
@@ -142,6 +146,7 @@ abstract class TaskRunnerBase(conf: Config,
   /** Runs a task in the single thread. Performs all task logging and notification sending activities. */
   protected def runTask(task: Task): RunStatus = {
     val started = Instant.now()
+    onTaskStart(task, started)
 
     runtimeConfig.sparkAppDescriptionTemplate.foreach { template =>
       val description = applyAppDescriptionTemplate(template, task, runtimeConfig, conf)
@@ -288,7 +293,7 @@ abstract class TaskRunnerBase(conf: Config,
     val isRawFileBased = task.job.outputTable.format.isRaw
 
     Try {
-      task.job.preRunCheck(task.infoDate, task.reason, conf)
+      task.job.preRunCheck(task.infoDate, task.reason, task.id, conf)
     } match {
       case Success(validationResult) =>
         val resultToReturn = validationResult.status match {
@@ -349,7 +354,7 @@ abstract class TaskRunnerBase(conf: Config,
         Left(result)
       case Right(status) =>
         Try {
-          task.job.validate(task.infoDate, task.reason, conf)
+          task.job.validate(task.infoDate, task.reason, task.id, conf)
         } match {
           case Success(validationResult) =>
             validationResult match {
@@ -396,7 +401,7 @@ abstract class TaskRunnerBase(conf: Config,
       Try {
         val recordCountOldOpt = bookkeeper.getLatestDataChunk(task.job.outputTable.name, task.infoDate).map(_.outputRecordCount)
 
-        val runResult = task.job.run(task.infoDate, task.reason, conf)
+        val runResult = task.job.run(task.infoDate, task.reason, task.id, conf)
 
         val (newSchemaRegistered, schemaChangesBeforeTransform) = handleSchemaChange(runResult.data, task.job.outputTable, task.job.operation, task.infoDate)
 
@@ -420,7 +425,7 @@ abstract class TaskRunnerBase(conf: Config,
           dfWithInfoDate
         }
 
-        val postProcessed = task.job.postProcessing(dfWithBatchIdColumn, task.infoDate, conf)
+        val postProcessed = task.job.postProcessing(dfWithBatchIdColumn, task.infoDate, task.id, conf)
 
         val dfTransformed = applyFilters(
           applyTransformations(postProcessed, task.job.operation.schemaTransformations),
@@ -446,7 +451,7 @@ abstract class TaskRunnerBase(conf: Config,
           bookkeeper.setRecordCount(task.job.outputTable.name, task.infoDate, validationResult.inputRecordsCount.getOrElse(recordCount), recordCount, None, started.getEpochSecond, Instant.now().getEpochSecond, isTransient)
           SaveResult(MetaTableStats(Option(recordCount), None, None))
         } else {
-          task.job.save(dfTransformed, task.infoDate, task.reason, conf, started, validationResult.inputRecordsCount)
+          task.job.save(dfTransformed, task.infoDate, task.reason, task.id, conf, started, validationResult.inputRecordsCount)
         }
 
         if (!isTransient) {
@@ -531,6 +536,13 @@ abstract class TaskRunnerBase(conf: Config,
     s"${task.job.outputTable.name}_${task.infoDate}"
   }
 
+  /** Sends task start events to event listeners. */
+  private def onTaskStart(task: Task, started: Instant): Unit = {
+    val event = PramenEvent.TaskStartEvent(TaskToRun(task.id, task.job.taskDef, task.infoDate, task.reason), started)
+
+    pipelineState.sendPramenEvent(event)
+  }
+
   /** Logs task completion and sends corresponding notifications. */
   private def onTaskCompletion(task: Task, taskResult: TaskResult, isLazy: Boolean): RunStatus = {
     val notificationTargetErrors = sendNotifications(task, taskResult)
@@ -547,6 +559,16 @@ abstract class TaskRunnerBase(conf: Config,
       pipelineState.addTaskCompletion(Seq(updatedResult))
       if (taskResult.runStatus != RunStatus.NotRan)
         addJournalEntry(task, updatedResult, pipelineState.getState.pipelineInfo)
+    }
+
+    val (started, finished) = taskResult.runInfo match {
+      case Some(runInfo) => (runInfo.started, runInfo.finished)
+      case None => (Instant.now(), Instant.now().plusMillis(100))
+    }
+
+    if (taskResult.runStatus != RunStatus.NotRan) {
+      val event = PramenEvent.TaskFinishEvent(taskResult, started, finished)
+      pipelineState.sendPramenEvent(event)
     }
 
     updatedResult.runStatus

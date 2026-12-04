@@ -19,11 +19,11 @@ package za.co.absa.pramen.core.pipeline
 import com.typesafe.config.Config
 import org.apache.hadoop.fs.Path
 import org.apache.spark.sql.{DataFrame, SparkSession}
+import za.co.absa.pramen.api._
 import za.co.absa.pramen.api.jobdef.SourceTable
 import za.co.absa.pramen.api.status.{DependencyWarning, JobType, TaskRunReason}
-import za.co.absa.pramen.api._
+import za.co.absa.pramen.core.app.config.BulkRunConfig
 import za.co.absa.pramen.core.app.config.GeneralConfig.TEMPORARY_DIRECTORY_KEY
-import za.co.absa.pramen.core.app.config.{BulkRunConfig, RuntimeConfig}
 import za.co.absa.pramen.core.bookkeeper.Bookkeeper
 import za.co.absa.pramen.core.metastore.Metastore
 import za.co.absa.pramen.core.metastore.model.{MetaTable, ReaderMode}
@@ -35,6 +35,7 @@ import za.co.absa.pramen.core.utils.Emoji.WARNING
 import za.co.absa.pramen.core.utils.SparkUtils._
 
 import java.time.{Instant, LocalDate}
+import java.util.UUID
 import scala.util.Try
 
 class IngestionJob(operationDef: OperationDef,
@@ -73,7 +74,7 @@ class IngestionJob(operationDef: OperationDef,
 
   override val outputsToMetastore: Boolean = true
 
-  override def preRunCheckJob(infoDate: LocalDate, runReason: TaskRunReason, jobConfig: Config, dependencyWarnings: Seq[DependencyWarning]): JobPreRunResult = {
+  override def preRunCheckJob(infoDate: LocalDate, runReason: TaskRunReason, taskId: UUID, jobConfig: Config, dependencyWarnings: Seq[DependencyWarning]): JobPreRunResult = {
     source.connect()
 
     val minimumRecordsOpt = ConfigUtils.getOptionInt(source.config, MINIMUM_RECORDS_KEY)
@@ -142,18 +143,19 @@ class IngestionJob(operationDef: OperationDef,
     }
   }
 
-  override def validate(infoDate: LocalDate, runReason: TaskRunReason, jobConfig: Config): Reason = {
+  override def validate(infoDate: LocalDate, runReason: TaskRunReason, taskId: UUID, jobConfig: Config): Reason = {
     Reason.Ready
   }
 
-  override def run(infoDate: LocalDate, runReason: TaskRunReason, conf: Config): RunResult = {
+  override def run(infoDate: LocalDate, runReason: TaskRunReason, taskId: UUID, conf: Config): RunResult = {
     val result = getSourcingResult(infoDate)
 
     RunResult(result.data, result.filesRead, result.warnings)
   }
 
-  def postProcessing(df: DataFrame,
+  override def postProcessing(df: DataFrame,
                      infoDate: LocalDate,
+                     taskId: UUID,
                      conf: Config): DataFrame = {
     val dfTransformed = applyTransformations(df, sourceTable.transformations)
 
@@ -175,6 +177,7 @@ class IngestionJob(operationDef: OperationDef,
   override def save(df: DataFrame,
                     infoDate: LocalDate,
                     runReason: TaskRunReason,
+                    taskId: UUID,
                     conf: Config,
                     jobStarted: Instant,
                     inputRecordCount: Option[Long]): SaveResult = {
@@ -196,7 +199,7 @@ class IngestionJob(operationDef: OperationDef,
       source.postProcess(
         sourceTable.query,
         outputTable.name,
-        metastore.getMetastoreReader(Seq(outputTable.name), outputTable.name, infoDate, runReason, ReaderMode.Batch),
+        metastore.getMetastoreReader(Seq(outputTable.name), outputTable.name, infoDate, runReason, ReaderMode.Batch, taskId),
         infoDate,
         operationDef.extraOptions
       )

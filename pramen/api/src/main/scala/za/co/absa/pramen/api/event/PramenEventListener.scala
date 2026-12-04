@@ -19,6 +19,5 @@ package za.co.absa.pramen.api.event
 import za.co.absa.pramen.api.{ExternalChannel, PipelineInfo}
 
 trait PramenEventListener extends ExternalChannel {
-  /** Sends a notification after completion of a task. */
   def onEvent(pipelineInfo: PipelineInfo, event: PramenEvent): Unit
 }

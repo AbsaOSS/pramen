@@ -18,8 +18,10 @@ package za.co.absa.pramen.api.status
 
 import za.co.absa.pramen.api.SchemaDifference
 
+import java.util.UUID
+
 case class TaskResult(
-                       taskId: String,
+                       taskId: UUID,
                        taskDef: TaskDef,
                        runStatus: RunStatus,
                        runInfo: Option[RunInfo],

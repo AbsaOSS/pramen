@@ -17,8 +17,7 @@
 package za.co.absa.pramen.core.mocks.notify
 
 import za.co.absa.pramen.api.notification.{NotificationEntry, TextElement}
-import za.co.absa.pramen.api.status.{PipelineNotificationFailure, RuntimeInfo, TaskResult}
-import za.co.absa.pramen.core.app.config.RuntimeConfig
+import za.co.absa.pramen.api.status.{PipelineNotificationFailure, PramenEventListenerFailure, RuntimeInfo, TaskResult}
 import za.co.absa.pramen.core.notify.pipeline.{PipelineNotificationBuilder, ValidatedEmails}
 
 import java.time.Instant
@@ -41,6 +40,7 @@ class PipelineNotificationBuilderSpy extends PipelineNotificationBuilder {
 
   var addCompletedTaskCalled = 0
   var addPipelineNotificationFailure = 0
+  var addEventListenerFailure = 0
   var addCustomEntriesCalled = 0
 
   override def addRuntimeInfo(runtimeInfoIn: RuntimeInfo): Unit = runtimeInfo = Option(runtimeInfoIn)
@@ -72,6 +72,8 @@ class PipelineNotificationBuilderSpy extends PipelineNotificationBuilder {
   override def addCompletedTask(completedTask: TaskResult): Unit = addCompletedTaskCalled += 1
 
   override def addPipelineNotificationFailure(failure: PipelineNotificationFailure): Unit = addPipelineNotificationFailure += 1
+
+  override def addEventListenerFailure(failure: PramenEventListenerFailure): Unit = addEventListenerFailure += 1
 
   override def addCustomEntries(entries: Seq[NotificationEntry]): Unit = addCustomEntriesCalled += 1
 

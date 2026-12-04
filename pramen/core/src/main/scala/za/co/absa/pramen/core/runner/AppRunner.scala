@@ -159,7 +159,7 @@ object AppRunner {
                                      spark: SparkSession): Try[AppContext] = {
     handleFailure(Try {
       PramenImpl.instance.asInstanceOf[PramenImpl].setPipelineState(state)
-      AppContextImpl(conf, state.getBatchId)
+      AppContextImpl(conf, state.getPipelineId, state.getBatchId)
     }, state, "initialization of the pipeline")
   }
 

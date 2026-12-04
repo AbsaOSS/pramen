@@ -33,6 +33,7 @@ import za.co.absa.pramen.core.utils.StringUtils.escapeString
 
 import java.io.{BufferedWriter, File, FileWriter}
 import java.time.{Instant, LocalDate}
+import java.util.UUID
 import scala.collection.mutable
 import scala.util.Random
 import scala.util.control.NonFatal
@@ -80,14 +81,14 @@ class PythonTransformationJob(operationDef: OperationDef,
 
   override val outputsToMetastore: Boolean = true
 
-  override def preRunCheckJob(infoDate: LocalDate, runReason: TaskRunReason, jobConfig: Config, dependencyWarnings: Seq[DependencyWarning]): JobPreRunResult = {
+  override def preRunCheckJob(infoDate: LocalDate, runReason: TaskRunReason, taskId: UUID, jobConfig: Config, dependencyWarnings: Seq[DependencyWarning]): JobPreRunResult = {
     validateTransformationAlreadyRanCases(infoDate, dependencyWarnings) match {
       case Some(result) => result
       case None => JobPreRunResult(JobPreRunStatus.Ready, None, dependencyWarnings, Seq.empty[String])
     }
   }
 
-  override def validate(infoDate: LocalDate, runReason: TaskRunReason, jobConfig: Config): Reason = {
+  override def validate(infoDate: LocalDate, runReason: TaskRunReason, taskId: UUID, jobConfig: Config): Reason = {
     if (outputTable.format.isTransient) {
       Reason.NotReady(s"Python transformations cannot output to transient tables. Please, change teh format of ${outputTable.name}")
     } else {
@@ -95,7 +96,7 @@ class PythonTransformationJob(operationDef: OperationDef,
     }
   }
 
-  override def run(infoDate: LocalDate, runReason: TaskRunReason, conf: Config): RunResult = {
+  override def run(infoDate: LocalDate, runReason: TaskRunReason, taskId: UUID, conf: Config): RunResult = {
     if (pramenPyCmdConfigOpt.isDefined)
       runPythonCmdLine(pramenPyCmdConfigOpt.get, infoDate, conf)
     else if (databricksClientOpt.isDefined)
@@ -110,8 +111,9 @@ class PythonTransformationJob(operationDef: OperationDef,
     }
   }
 
-  def postProcessing(df: DataFrame,
+  override def postProcessing(df: DataFrame,
                      infoDate: LocalDate,
+                     taskId: UUID,
                      conf: Config): DataFrame = {
     df
   }
@@ -119,6 +121,7 @@ class PythonTransformationJob(operationDef: OperationDef,
   override def save(df: DataFrame,
                     infoDate: LocalDate,
                     runReason: TaskRunReason,
+                    taskId: UUID,
                     conf: Config,
                     jobStarted: Instant,
                     inputRecordCount: Option[Long]): SaveResult = {

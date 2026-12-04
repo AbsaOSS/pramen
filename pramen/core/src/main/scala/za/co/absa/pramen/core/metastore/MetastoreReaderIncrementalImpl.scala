@@ -25,6 +25,7 @@ import za.co.absa.pramen.core.bookkeeper.Bookkeeper
 import za.co.absa.pramen.core.metastore.model.{ReaderMode, TrackingTable}
 
 import java.time.{Instant, LocalDate}
+import java.util.UUID
 import scala.collection.mutable.ListBuffer
 
 class MetastoreReaderIncrementalImpl(metastore: Metastore,
@@ -33,11 +34,13 @@ class MetastoreReaderIncrementalImpl(metastore: Metastore,
                                      tables: Seq[String],
                                      outputTable: String,
                                      infoDate: LocalDate,
+                                     pipelineId: UUID,
+                                     taskId: UUID,
                                      batchId: Long,
                                      runReason: TaskRunReason,
                                      readMode: ReaderMode,
                                      isRerun: Boolean)
-  extends MetastoreReaderBase(metastore, metadataManager, bookkeeper, tables, infoDate, batchId, runReason)
+  extends MetastoreReaderBase(metastore, metadataManager, bookkeeper, tables, infoDate, pipelineId, taskId, batchId, runReason)
     with MetastoreReaderIncremental {
 
   private val log = LoggerFactory.getLogger(this.getClass)

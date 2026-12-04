@@ -24,5 +24,5 @@ sealed trait PramenEvent
 
 object PramenEvent {
   case class TaskStartEvent(task: TaskToRun, startedAt: Instant) extends PramenEvent
-  case class TaskFinishEvent(task: TaskResult, startedAt: Instant) extends PramenEvent
+  case class TaskFinishEvent(task: TaskResult, startedAt: Instant, finishedAt: Instant) extends PramenEvent
 }

@@ -32,6 +32,7 @@ import za.co.absa.pramen.core.utils.ConfigUtils
 import za.co.absa.pramen.core.utils.SparkUtils._
 
 import java.time.{Instant, LocalDate}
+import java.util.UUID
 import scala.util.Try
 import scala.util.control.NonFatal
 
@@ -62,10 +63,10 @@ class SinkJob(operationDef: OperationDef,
 
   override val outputsToMetastore: Boolean = false
 
-  override def preRunCheckJob(infoDate: LocalDate, runReason: TaskRunReason, jobConfig: Config, dependencyWarnings: Seq[DependencyWarning]): JobPreRunResult = {
+  override def preRunCheckJob(infoDate: LocalDate, runReason: TaskRunReason, taskId: UUID, jobConfig: Config, dependencyWarnings: Seq[DependencyWarning]): JobPreRunResult = {
     val alreadyRanStatus = preRunTransformationCheck(infoDate, runReason, dependencyWarnings)
     val readerMode = if (isIncremental) ReaderMode.IncrementalValidation else ReaderMode.Batch
-    val metastoreReader = metastore.getMetastoreReader(List(sinkTable.metaTableName) ++ inputTables, outputTable.name, infoDate, runReason, readerMode)
+    val metastoreReader = metastore.getMetastoreReader(List(sinkTable.metaTableName) ++ inputTables, outputTable.name, infoDate, runReason, readerMode, taskId)
 
     alreadyRanStatus.status match {
       case JobPreRunStatus.Ready => JobPreRunResult(Ready, Some(getDataDf(infoDate, metastoreReader).count()), dependencyWarnings, alreadyRanStatus.warnings)
@@ -73,13 +74,13 @@ class SinkJob(operationDef: OperationDef,
     }
   }
 
-  override def validate(infoDate: LocalDate, runReason: TaskRunReason, jobConfig: Config): Reason = {
+  override def validate(infoDate: LocalDate, runReason: TaskRunReason, taskId: UUID, jobConfig: Config): Reason = {
     val minimumRecordsOpt = ConfigUtils.getOptionInt(sink.config, MINIMUM_RECORDS_KEY)
 
     minimumRecordsOpt.foreach(n => log.info(s"Minimum records to send: $n"))
 
     val readerMode = if (isIncremental) ReaderMode.IncrementalValidation else ReaderMode.Batch
-    val metastoreReader = metastore.getMetastoreReader(List(sinkTable.metaTableName) ++ inputTables, outputTable.name, infoDate, runReason, readerMode)
+    val metastoreReader = metastore.getMetastoreReader(List(sinkTable.metaTableName) ++ inputTables, outputTable.name, infoDate, runReason, readerMode, taskId)
     val isInputTableNull = metastore.getTableDef(sinkTable.metaTableName).format == DataFormat.Null()
 
     val df = getDataDf(infoDate, metastoreReader)
@@ -102,9 +103,9 @@ class SinkJob(operationDef: OperationDef,
     }
   }
 
-  override def run(infoDate: LocalDate, runReason: TaskRunReason, conf: Config): RunResult = {
+  override def run(infoDate: LocalDate, runReason: TaskRunReason, taskId: UUID, conf: Config): RunResult = {
     val readerMode = if (isIncremental) ReaderMode.IncrementalRun else ReaderMode.Batch
-    val metastoreReader = metastore.getMetastoreReader(List(sinkTable.metaTableName) ++ inputTables, outputTable.name, infoDate, runReason, readerMode)
+    val metastoreReader = metastore.getMetastoreReader(List(sinkTable.metaTableName) ++ inputTables, outputTable.name, infoDate, runReason, readerMode, taskId)
 
     val result = RunResult(getDataDf(infoDate, metastoreReader))
 
@@ -116,8 +117,9 @@ class SinkJob(operationDef: OperationDef,
     result
   }
 
-  def postProcessing(df: DataFrame,
+  override def postProcessing(df: DataFrame,
                      infoDate: LocalDate,
+                     taskId: UUID,
                      conf: Config): DataFrame = {
     try {
       val dfTransformed = applyTransformations(df, sinkTable.transformations)
@@ -140,6 +142,7 @@ class SinkJob(operationDef: OperationDef,
   override def save(df: DataFrame,
                     infoDate: LocalDate,
                     runReason: TaskRunReason,
+                    taskId: UUID,
                     conf: Config,
                     jobStarted: Instant,
                     inputRecordCount: Option[Long]): SaveResult = {
@@ -151,7 +154,7 @@ class SinkJob(operationDef: OperationDef,
 
     val readerMode = if (isIncremental) ReaderMode.IncrementalRun else ReaderMode.Batch
 
-    val metastoreReader = metastore.getMetastoreReader(List(sinkTable.metaTableName) ++ inputTables, outputTable.name, infoDate, runReason, readerMode)
+    val metastoreReader = metastore.getMetastoreReader(List(sinkTable.metaTableName) ++ inputTables, outputTable.name, infoDate, runReason, readerMode, taskId)
 
     try {
       val sinkResult = sink.send(df,
