@@ -100,6 +100,7 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
   }
 
   private[core] def initNotificationTargets(): Unit = {
+    val failedNotificationTargets = new ListBuffer[PipelineNotificationTarget]
     pipelineNotificationTargets = PipelineNotificationTargetFactory.fromConfig(conf)
 
     pipelineNotificationTargets.foreach { t =>
@@ -109,11 +110,16 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
         case NonFatal(ex) =>
           log.error(s"Unable to initialize the pipeline notification target: ${t.getClass.getName}", ex)
           pipelineNotificationFailures += PipelineNotificationFailure(t.getClass.getName, ex)
+          failedNotificationTargets += t
       }
     }
+
+    pipelineNotificationTargets = pipelineNotificationTargets.filterNot(t => failedNotificationTargets.exists(_ eq t))
   }
 
   private[core] def initEventListeners(): Unit = {
+    val failedEventListeners = new ListBuffer[PramenEventListener]
+    
     pramenEventListeners = PramenEventListenerFactory.fromConfig(conf)
 
     pramenEventListeners.foreach { l =>
@@ -122,9 +128,12 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
       }.recover {
         case NonFatal(ex) =>
           log.error(s"Unable to initialize the event listener: ${l.getClass.getName}", ex)
-          pramenEventListenerFailures += PramenEventListenerFailure(l.getClass.getName, ex)
+          pramenEventListenerFailures += PramenEventListenerFailure.PramenEventConnectFailure(l.getClass.getName, ex)
+          failedEventListeners += l
       }
     }
+
+    pramenEventListeners = pramenEventListeners.filterNot(l => failedEventListeners.exists(_ eq l))
   }
 
   override def getState: PipelineStateSnapshot = synchronized {
@@ -317,11 +326,13 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
       l.close()
     })
     pramenEventListeners = Seq.empty
+    pramenEventListenerFailures.clear()
 
     pipelineNotificationTargets.foreach(l => Try {
       l.close()
     })
     pipelineNotificationTargets = Seq.empty
+    pipelineNotificationFailures.clear()
   }
 
   private lazy val shutdownHook = new Thread() {
@@ -401,7 +412,7 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
         } catch {
           case ex: Throwable =>
             log.error(s"A Pramen event listener has thrown an exception: ${listener.getClass.getName}", ex)
-            pramenEventListenerFailures += PramenEventListenerFailure(listener.getClass.getName, ex)
+            pramenEventListenerFailures += PramenEventListenerFailure.PramenEventTaskFailure(listener.getClass.getName, event, ex)
         }
       }
     }

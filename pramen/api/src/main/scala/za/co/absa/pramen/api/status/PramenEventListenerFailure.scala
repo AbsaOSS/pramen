@@ -16,7 +16,15 @@
 
 package za.co.absa.pramen.api.status
 
-case class PramenEventListenerFailure(
-                                        eventListenerClass: String,
-                                        ex: Throwable
-                                      )
+import za.co.absa.pramen.api.event.PramenEvent
+
+sealed trait PramenEventListenerFailure {
+  val eventListenerClass: String
+  val ex: Throwable
+}
+
+object PramenEventListenerFailure {
+  case class PramenEventTaskFailure(eventListenerClass: String, event: PramenEvent, ex: Throwable) extends PramenEventListenerFailure
+
+  case class PramenEventConnectFailure(eventListenerClass: String, ex: Throwable) extends PramenEventListenerFailure
+}

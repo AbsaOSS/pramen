@@ -567,7 +567,7 @@ abstract class TaskRunnerBase(conf: Config,
     }
 
     if (taskResult.runStatus != RunStatus.NotRan) {
-      val event = PramenEvent.TaskFinishEvent(taskResult, started, finished)
+      val event = PramenEvent.TaskFinishEvent(updatedResult, started, finished)
       pipelineState.sendPramenEvent(event)
     }
 

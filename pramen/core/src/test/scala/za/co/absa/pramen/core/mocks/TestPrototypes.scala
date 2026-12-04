@@ -17,6 +17,9 @@
 package za.co.absa.pramen.core.mocks
 
 import za.co.absa.pramen.api.status.{RunStatus, TaskRunReason}
+import za.co.absa.pramen.api.{DataFormat, MetaTableDef, PartitionScheme}
+
+import java.time.LocalDate
 
 object TestPrototypes {
 
@@ -28,4 +31,20 @@ object TestPrototypes {
   )
 
   val runStatusFailure: RunStatus = RunStatus.Failed(new RuntimeException("Test exception"))
+
+  val metaTableDef: MetaTableDef = MetaTableDef(
+    "table1",
+    "",
+    DataFormat.Null(),
+    "pramen_info_date",
+    "yyyy-MM-dd",
+    partitionScheme = PartitionScheme.PartitionByDay,
+    "",
+    "pramen_batchid",
+    None,
+    None,
+    LocalDate.MIN,
+    Map.empty,
+    Map.empty,
+    Map.empty)
 }
