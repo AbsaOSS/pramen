@@ -18,8 +18,8 @@ package za.co.absa.pramen.core.tests.runner.task
 
 import com.typesafe.config.ConfigFactory
 import org.scalatest.wordspec.AnyWordSpec
-import za.co.absa.pramen.api.status.{RunStatus, TaskRunReason}
 import za.co.absa.pramen.api.status.RunStatus.Failed
+import za.co.absa.pramen.api.status.{RunStatus, TaskRunReason}
 import za.co.absa.pramen.bulkload.BulkLoadStateManagerNull
 import za.co.absa.pramen.core.RuntimeConfigFactory
 import za.co.absa.pramen.core.mocks.bookkeeper.SyncBookkeeperMock
@@ -31,6 +31,7 @@ import za.co.absa.pramen.core.pipeline.Task
 import za.co.absa.pramen.core.runner.task.TaskRunnerMultithreaded
 
 import java.time.LocalDate
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 import scala.concurrent.Await
 import scala.concurrent.duration.Duration
@@ -165,6 +166,6 @@ class TaskRunnerMultithreadedSuite extends AnyWordSpec {
   def getTask: Task = {
     val job = new JobSpy
 
-    Task(java.util.UUID.randomUUID.toString, job, infoDate, TaskRunReason.New)
+    Task(UUID.randomUUID(), job, infoDate, TaskRunReason.New)
   }
 }

@@ -23,6 +23,7 @@ import za.co.absa.pramen.api.{DataFormat, MetaTableDef, PartitionScheme}
 import za.co.absa.pramen.extras.utils.httpclient.SimpleHttpResponse
 
 import java.time.{Instant, LocalDate}
+import java.util.UUID
 
 object TestPrototypes {
   val infoDate: LocalDate = LocalDate.of(2022, 2, 18)
@@ -48,7 +49,7 @@ object TestPrototypes {
   val taskStatus: RunStatus = RunStatus.Succeeded(None, Some(100), None, None, TaskRunReason.New, Seq.empty, Seq.empty, Seq.empty, Seq.empty)
 
   val taskNotification: TaskResult = TaskResult(
-    "abcd1",
+    UUID.fromString("00000000-0000-0000-0000-000000000000"),
     TaskDef(
       "Dummy Job",
       JobType.Transformation("dummy_class"),

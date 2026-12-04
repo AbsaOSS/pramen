@@ -18,7 +18,6 @@ package za.co.absa.pramen.core.mocks.runner
 
 import com.github.yruslan.channel.{Channel, ReadChannel}
 import za.co.absa.pramen.api.status.{RunInfo, RunStatus, TaskResult, TaskRunReason}
-import za.co.absa.pramen.core.metastore.model.MetaTable
 import za.co.absa.pramen.core.pipeline.Job
 import za.co.absa.pramen.core.runner.jobrunner.ConcurrentJobRunner
 import za.co.absa.pramen.core.runner.jobrunner.ConcurrentJobRunner.JobRunResults
@@ -76,7 +75,7 @@ class ConcurrentJobRunnerSpy(includeFails: Boolean = false,
       }
 
       val taskResult = TaskResult(
-        java.util.UUID.randomUUID.toString,
+        java.util.UUID.randomUUID,
         job.taskDef,
         status,
         Some(RunInfo(infoDate, started, finished)),

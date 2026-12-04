@@ -17,7 +17,7 @@
 package za.co.absa.pramen.core.mocks
 
 import za.co.absa.pramen.api.PipelineInfo
-import za.co.absa.pramen.api.status.{CustomNotification, PipelineNotificationFailure, PipelineStateSnapshot, TaskResult}
+import za.co.absa.pramen.api.status._
 
 object PipelineStateSnapshotFactory {
   def getDummyPipelineStateSnapshot(pipelineInfo: PipelineInfo = PipelineInfoFactory.getDummyPipelineInfo(),
@@ -28,6 +28,7 @@ object PipelineStateSnapshotFactory {
                                     customShutdownHookCanRun: Boolean = false,
                                     taskResults: Seq[TaskResult] = Seq.empty,
                                     pipelineNotificationFailures: Seq[PipelineNotificationFailure] = Seq.empty,
+                                    eventListenerFailures: Seq[PramenEventListenerFailure] = Seq.empty,
                                     customNotification: CustomNotification = CustomNotification(Seq.empty, Seq.empty)): PipelineStateSnapshot = {
     PipelineStateSnapshot(pipelineInfo,
       batchId,
@@ -37,6 +38,7 @@ object PipelineStateSnapshotFactory {
       customShutdownHookCanRun,
       taskResults,
       pipelineNotificationFailures,
+      eventListenerFailures,
       customNotification
     )
   }

@@ -17,8 +17,7 @@
 package za.co.absa.pramen.core.notify.pipeline
 
 import za.co.absa.pramen.api.notification.{NotificationEntry, TextElement}
-import za.co.absa.pramen.api.status.{PipelineNotificationFailure, RuntimeInfo, TaskResult}
-import za.co.absa.pramen.core.app.config.RuntimeConfig
+import za.co.absa.pramen.api.status.{PipelineNotificationFailure, PramenEventListenerFailure, RuntimeInfo, TaskResult}
 
 import java.time.Instant
 
@@ -46,6 +45,8 @@ trait PipelineNotificationBuilder {
   def addCompletedTask(completedTask: TaskResult): Unit
 
   def addPipelineNotificationFailure(failure: PipelineNotificationFailure): Unit
+
+  def addEventListenerFailure(failure: PramenEventListenerFailure): Unit
 
   def addCustomEntries(entries: Seq[NotificationEntry]): Unit
 

@@ -23,14 +23,17 @@ import za.co.absa.pramen.api.status.TaskRunReason
 import za.co.absa.pramen.core.bookkeeper.Bookkeeper
 
 import java.time.LocalDate
+import java.util.UUID
 
 class MetastoreReaderBatchImpl(metastore: Metastore,
                                metadataManager: MetadataManager,
                                bookkeeper: Bookkeeper,
                                tables: Seq[String],
                                infoDate: LocalDate,
+                               pipelineId: UUID,
+                               taskId: UUID,
                                batchId: Long,
-                               runReason: TaskRunReason) extends MetastoreReaderBase(metastore, metadataManager, bookkeeper, tables, infoDate, batchId, runReason) {
+                               runReason: TaskRunReason) extends MetastoreReaderBase(metastore, metadataManager, bookkeeper, tables, infoDate, pipelineId, taskId, batchId, runReason) {
   private val log = LoggerFactory.getLogger(this.getClass)
 
   override def isIncremental: Boolean = false

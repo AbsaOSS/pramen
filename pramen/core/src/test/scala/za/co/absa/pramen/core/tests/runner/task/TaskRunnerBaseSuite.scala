@@ -45,6 +45,7 @@ import za.co.absa.pramen.core.utils.SparkUtils
 import za.co.absa.pramen.core.{OperationDefFactory, RuntimeConfigFactory}
 
 import java.time.{Instant, LocalDate}
+import java.util.UUID
 import scala.concurrent.Await
 import scala.concurrent.duration.Duration
 
@@ -738,7 +739,7 @@ class TaskRunnerBaseSuite extends AnyWordSpec with SparkTestBase with TextCompar
       hiveTable = hiveTable,
       jobNotificationTargets = jobNotificationTargets)
 
-    val tasks = infoDates.map(d => core.pipeline.Task(java.util.UUID.randomUUID.toString, job, d, TaskRunReason.New))
+    val tasks = infoDates.map(d => core.pipeline.Task(UUID.fromString("00000000-0000-0000-0000-000000000001"), job, d, TaskRunReason.New))
 
     val runner = new TaskRunnerMultithreaded(conf, bookkeeper, journal, bulkLoadStateManager, tokenLockFactory, state, runtimeConfig, "app_123")
 

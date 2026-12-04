@@ -36,6 +36,7 @@ import za.co.absa.pramen.core.mocks.process.ProcessRunnerSpy
 
 import java.nio.file.{Files, Paths}
 import java.time.{Instant, LocalDate}
+import java.util.UUID
 
 class PythonTransformationJobSuite extends AnyWordSpec with BeforeAndAfterAll with SparkTestBase with TempDirFixture with TextComparisonFixture {
   import spark.implicits._
@@ -121,7 +122,7 @@ class PythonTransformationJobSuite extends AnyWordSpec with BeforeAndAfterAll wi
     "always return Ready" in {
       val (job, _, _, _) = getUseCase()
 
-      val result = job.preRunCheckJob(infoDate, runReason, conf, Nil)
+      val result = job.preRunCheckJob(infoDate, runReason, UUID.randomUUID(), conf, Nil)
 
       assert(result.status == JobPreRunStatus.Ready)
     }
@@ -131,7 +132,7 @@ class PythonTransformationJobSuite extends AnyWordSpec with BeforeAndAfterAll wi
     "return Ready" in {
       val (job, _, _, _) = getUseCase()
 
-      val result = job.validate(infoDate, runReason, conf)
+      val result = job.validate(infoDate, runReason, UUID.randomUUID(), conf)
 
       assert(result == Reason.Ready)
     }
@@ -141,7 +142,7 @@ class PythonTransformationJobSuite extends AnyWordSpec with BeforeAndAfterAll wi
     "run the command line script" in {
       val (job, runner, _, _) = getUseCase(tableDf = exampleDf)
 
-      val runResult = job.run(infoDate, runReason, conf)
+      val runResult = job.run(infoDate, runReason, UUID.randomUUID(), conf)
 
       val df = runResult.data
 
@@ -158,7 +159,7 @@ class PythonTransformationJobSuite extends AnyWordSpec with BeforeAndAfterAll wi
       )
       val databricksClient = databricksClientOpt.get
 
-      job.run(infoDate, runReason, conf)
+      job.run(infoDate, runReason, UUID.randomUUID(), conf)
 
       val (contents, filename, overwrite) = databricksClient.createFileInvocations.head
       val expectedSubmittedJob = Map("job_setting_1" -> "spark-3.3.1")
@@ -180,7 +181,7 @@ class PythonTransformationJobSuite extends AnyWordSpec with BeforeAndAfterAll wi
       )
 
       val ex = intercept[RuntimeException] {
-        job.run(infoDate, runReason, conf)
+        job.run(infoDate, runReason, UUID.randomUUID(), conf)
       }
 
       assert(ex.getMessage == "Neither command line options nor databricks client configured correctly for Pramen-Py.")
@@ -190,7 +191,7 @@ class PythonTransformationJobSuite extends AnyWordSpec with BeforeAndAfterAll wi
       val (job, _, _, _) = getUseCase(tableDf = exampleDf, runException = new IllegalStateException(s"Dummy exception"))
 
       val ex = intercept[RuntimeException] {
-        job.run(infoDate, runReason, conf)
+        job.run(infoDate, runReason, UUID.randomUUID(), conf)
       }
 
       assert(ex.getCause.getMessage == "Dummy exception")
@@ -200,7 +201,7 @@ class PythonTransformationJobSuite extends AnyWordSpec with BeforeAndAfterAll wi
       val (job, _, _, _) = getUseCase(tableDf = exampleDf, tableException = new NoSuchDatabaseException("Dummy"))
 
       val ex = intercept[RuntimeException] {
-        job.run(infoDate, runReason, conf)
+        job.run(infoDate, runReason, UUID.randomUUID(), conf)
       }
 
       assert(ex.getMessage.contains("Output data not found in the metastore"))
@@ -212,7 +213,7 @@ class PythonTransformationJobSuite extends AnyWordSpec with BeforeAndAfterAll wi
     "return the original dataframe" in {
       val (job, _, _, _) = getUseCase()
 
-      val df = job.postProcessing(exampleDf, infoDate, conf)
+      val df = job.postProcessing(exampleDf, infoDate, UUID.randomUUID(), conf)
       assert(df.count() == 3)
     }
   }
@@ -225,7 +226,7 @@ class PythonTransformationJobSuite extends AnyWordSpec with BeforeAndAfterAll wi
 
       val started = Instant.ofEpochSecond(12345678L)
 
-      val statsOut = job.save(exampleDf, infoDate, runReason, conf, started, None).stats
+      val statsOut = job.save(exampleDf, infoDate, runReason, UUID.randomUUID(), conf, started, None).stats
 
       assert(statsOut == statsIn)
     }
@@ -236,7 +237,7 @@ class PythonTransformationJobSuite extends AnyWordSpec with BeforeAndAfterAll wi
       val started = Instant.ofEpochSecond(12345678L)
 
       val ex = intercept[RuntimeException] {
-        job.save(exampleDf, infoDate, runReason, conf, started, None)
+        job.save(exampleDf, infoDate, runReason, UUID.randomUUID(), conf, started, None)
       }
 
       assert(ex.getMessage.contains("Output data not found in the metastore"))
@@ -249,7 +250,7 @@ class PythonTransformationJobSuite extends AnyWordSpec with BeforeAndAfterAll wi
 
       val started = Instant.ofEpochSecond(12345678L)
 
-      val statsOut = job.save(exampleDf, infoDate, runReason, conf, started, None).stats
+      val statsOut = job.save(exampleDf, infoDate, runReason, UUID.randomUUID(), conf, started, None).stats
 
       assert(statsOut.recordCount.contains(0))
     }
@@ -262,7 +263,7 @@ class PythonTransformationJobSuite extends AnyWordSpec with BeforeAndAfterAll wi
       val started = Instant.ofEpochSecond(12345678L)
 
       val ex = intercept[RuntimeException] {
-        job.save(exampleDf, infoDate, runReason, conf, started, None)
+        job.save(exampleDf, infoDate, runReason, UUID.randomUUID(), conf, started, None)
       }
 
       assert(ex.getMessage.contains("Output table is empty in the metastore"))
@@ -276,7 +277,7 @@ class PythonTransformationJobSuite extends AnyWordSpec with BeforeAndAfterAll wi
       val started = Instant.ofEpochSecond(12345678L)
 
       val ex = intercept[RuntimeException] {
-        job.save(exampleDf, infoDate, runReason, conf, started, None)
+        job.save(exampleDf, infoDate, runReason, UUID.randomUUID(), conf, started, None)
       }
 
       assert(ex.getMessage.contains("The transformation returned too few records (9 < 10)"))
@@ -288,7 +289,7 @@ class PythonTransformationJobSuite extends AnyWordSpec with BeforeAndAfterAll wi
       val started = Instant.ofEpochSecond(12345678L)
 
       val ex = intercept[RuntimeException] {
-        job.save(exampleDf, infoDate, runReason, conf, started, None)
+        job.save(exampleDf, infoDate, runReason, UUID.randomUUID(), conf, started, None)
       }
 
       assert(ex.getMessage.contains("Dummy"))

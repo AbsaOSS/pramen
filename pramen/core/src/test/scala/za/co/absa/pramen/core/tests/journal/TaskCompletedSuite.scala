@@ -24,6 +24,7 @@ import za.co.absa.pramen.core.mocks.job.JobSpy
 import za.co.absa.pramen.core.pipeline.Task
 
 import java.time.{Instant, LocalDate}
+import java.util.UUID
 
 class TaskCompletedSuite extends AnyWordSpec {
   private val infoDate = LocalDate.of(2022, 1, 18)
@@ -36,7 +37,7 @@ class TaskCompletedSuite extends AnyWordSpec {
     sparkApplicationId = Some("app_123"),
     failureException = None,
     pipelineNotificationFailures = Seq.empty,
-    pipelineId = "test_pipeline_id",
+    pipelineId = UUID.fromString("00000000-0000-0000-0000-000000000001"),
     tenant = Some("test_tenant"),
     country = Some("za")
   )
@@ -46,7 +47,7 @@ class TaskCompletedSuite extends AnyWordSpec {
       val now = Instant.now()
       val job = new JobSpy()
       val runReason = TaskRunReason.Update
-      val task = Task(java.util.UUID.randomUUID.toString, job, infoDate, runReason)
+      val task = Task(UUID.randomUUID(), job, infoDate, runReason)
       val taskResult = TaskResult(
         task.id,
         job.taskDef,
@@ -62,7 +63,7 @@ class TaskCompletedSuite extends AnyWordSpec {
         Map.empty)
       val taskCompleted = TaskCompleted.fromTaskResult(task, taskResult, pipelineInfo)
 
-      assert(taskCompleted.taskId == task.id)
+      assert(taskCompleted.taskId == task.id.toString)
       assert(taskCompleted.jobName == job.name)
       assert(taskCompleted.tableName == job.outputTable.name)
       assert(taskCompleted.periodBegin == infoDate)
@@ -77,7 +78,7 @@ class TaskCompletedSuite extends AnyWordSpec {
       assert(taskCompleted.finishedAt == now.getEpochSecond)
       assert(taskCompleted.status == "Update")
       assert(taskCompleted.sparkApplicationId == pipelineInfo.sparkApplicationId)
-      assert(taskCompleted.pipelineId.contains(pipelineInfo.pipelineId))
+      assert(taskCompleted.pipelineId.contains(pipelineInfo.pipelineId.toString))
       assert(taskCompleted.pipelineName.contains(pipelineInfo.pipelineName))
       assert(taskCompleted.environmentName.contains(pipelineInfo.environment))
       assert(taskCompleted.tenant == pipelineInfo.tenant)
@@ -88,7 +89,7 @@ class TaskCompletedSuite extends AnyWordSpec {
       val now = Instant.now()
       val job = new JobSpy()
       val runReason = TaskRunReason.Update
-      val task = Task(java.util.UUID.randomUUID.toString, job, infoDate, runReason)
+      val task = Task(UUID.randomUUID(), job, infoDate, runReason)
       val taskResult = TaskResult(
         task.id,
         job.taskDef,
@@ -120,7 +121,7 @@ class TaskCompletedSuite extends AnyWordSpec {
       assert(taskCompleted.status == "Failed")
       assert(taskCompleted.failureReason.exists(_.contains("Dummy Exception")))
       assert(taskCompleted.sparkApplicationId == pipelineInfo.sparkApplicationId)
-      assert(taskCompleted.pipelineId.contains(pipelineInfo.pipelineId))
+      assert(taskCompleted.pipelineId.contains(pipelineInfo.pipelineId.toString))
       assert(taskCompleted.pipelineName.contains(pipelineInfo.pipelineName))
       assert(taskCompleted.environmentName.contains(pipelineInfo.environment))
       assert(taskCompleted.tenant == pipelineInfo.tenant)

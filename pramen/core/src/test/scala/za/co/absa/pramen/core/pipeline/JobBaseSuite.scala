@@ -32,6 +32,7 @@ import za.co.absa.pramen.core.mocks.metastore.MetastoreSpy
 import za.co.absa.pramen.core.pipeline.JobPreRunStatus.FailedDependencies
 
 import java.time.{Instant, LocalDate}
+import java.util.UUID
 
 class JobBaseSuite extends AnyWordSpec with SparkTestBase with TextComparisonFixture {
 
@@ -131,7 +132,7 @@ class JobBaseSuite extends AnyWordSpec with SparkTestBase with TextComparisonFix
       val dep = MetastoreDependency(Seq("table1"), "@infoDate", None, triggerUpdates = false, isOptional = false, isPassive = false)
       val job = getUseCase(dependencies = Seq(dep), isTableAvailable = false)
 
-      val actual = job.preRunCheck(infoDate, runReason, conf)
+      val actual = job.preRunCheck(infoDate, runReason, UUID.randomUUID(), conf)
 
       assert(actual.dependencyWarnings.isEmpty)
       assert(actual.status.isInstanceOf[FailedDependencies])
@@ -145,7 +146,7 @@ class JobBaseSuite extends AnyWordSpec with SparkTestBase with TextComparisonFix
       val dep = MetastoreDependency(Seq("table1"), "@infoDate", None, triggerUpdates = false, isOptional = false, isPassive = true)
       val job = getUseCase(dependencies = Seq(dep), isTableAvailable = false)
 
-      val actual = job.preRunCheck(infoDate, runReason, conf)
+      val actual = job.preRunCheck(infoDate, runReason, UUID.randomUUID(), conf)
 
       assert(actual.dependencyWarnings.isEmpty)
       assert(actual.status.isInstanceOf[FailedDependencies])
@@ -159,7 +160,7 @@ class JobBaseSuite extends AnyWordSpec with SparkTestBase with TextComparisonFix
       val dep = MetastoreDependency(Seq("table2"), "@infoDate", None, triggerUpdates = false, isOptional = false, isPassive = false)
       val job = getUseCase(dependencies = Seq(dep), isTableAvailable = false, isTableEmpty = true)
 
-      val actual = job.preRunCheck(infoDate, runReason, conf)
+      val actual = job.preRunCheck(infoDate, runReason, UUID.randomUUID(), conf)
 
       assert(actual.dependencyWarnings.isEmpty)
       assert(actual.status.isInstanceOf[FailedDependencies])
@@ -171,7 +172,7 @@ class JobBaseSuite extends AnyWordSpec with SparkTestBase with TextComparisonFix
       val dep = MetastoreDependency(Seq("table1"), "@infoDate", None, triggerUpdates = false, isOptional = true, isPassive = false)
       val job = getUseCase(dependencies = Seq(dep), isTableAvailable = false)
 
-      val actual = job.preRunCheck(infoDate.plusDays(1), runReason, conf)
+      val actual = job.preRunCheck(infoDate.plusDays(1), runReason, UUID.randomUUID(), conf)
 
       assert(actual.dependencyWarnings.nonEmpty)
       assert(actual.dependencyWarnings.head.table == "table1")

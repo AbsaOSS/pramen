@@ -26,6 +26,7 @@ import za.co.absa.pramen.core.metastore.{Metastore, MetastoreReaderIncremental}
 import za.co.absa.pramen.core.runner.splitter.{ScheduleStrategy, ScheduleStrategyIncremental, ScheduleStrategySourcing}
 
 import java.time.{Instant, LocalDate}
+import java.util.UUID
 
 class TransformationJob(operationDef: OperationDef,
                         metastore: Metastore,
@@ -51,18 +52,18 @@ class TransformationJob(operationDef: OperationDef,
 
   override val outputsToMetastore: Boolean = true
 
-  override def preRunCheckJob(infoDate: LocalDate, runReason: TaskRunReason, jobConfig: Config, dependencyWarnings: Seq[DependencyWarning]): JobPreRunResult = {
+  override def preRunCheckJob(infoDate: LocalDate, runReason: TaskRunReason, taskId: UUID, jobConfig: Config, dependencyWarnings: Seq[DependencyWarning]): JobPreRunResult = {
     preRunTransformationCheck(infoDate, runReason, dependencyWarnings)
   }
 
-  override def validate(infoDate: LocalDate, runReason: TaskRunReason, jobConfig: Config): Reason = {
+  override def validate(infoDate: LocalDate, runReason: TaskRunReason, taskId: UUID, jobConfig: Config): Reason = {
     val readerMode = if (isIncremental) ReaderMode.IncrementalValidation else ReaderMode.Batch
-    transformer.validate(metastore.getMetastoreReader(inputTables, outputTable.name, infoDate, runReason, readerMode), infoDate, operationDef.extraOptions)
+    transformer.validate(metastore.getMetastoreReader(inputTables, outputTable.name, infoDate, runReason, readerMode, taskId), infoDate, operationDef.extraOptions)
   }
 
-  override def run(infoDate: LocalDate, runReason: TaskRunReason, conf: Config): RunResult = {
+  override def run(infoDate: LocalDate, runReason: TaskRunReason, taskId: UUID, conf: Config): RunResult = {
     val readerMode = if (isIncremental) ReaderMode.IncrementalRun else ReaderMode.Batch
-    val metastoreReader = metastore.getMetastoreReader(inputTables, outputTable.name, infoDate, runReason, readerMode)
+    val metastoreReader = metastore.getMetastoreReader(inputTables, outputTable.name, infoDate, runReason, readerMode, taskId)
     val runResult = RunResult(transformer.run(metastoreReader, infoDate, operationDef.extraOptions))
 
     if (isIncremental) {
@@ -75,8 +76,9 @@ class TransformationJob(operationDef: OperationDef,
     runResult
   }
 
-  def postProcessing(df: DataFrame,
+  override def postProcessing(df: DataFrame,
                      infoDate: LocalDate,
+                     taskId: UUID,
                      conf: Config): DataFrame = {
     df
   }
@@ -84,6 +86,7 @@ class TransformationJob(operationDef: OperationDef,
   override def save(df: DataFrame,
                     infoDate: LocalDate,
                     runReason: TaskRunReason,
+                    taskId: UUID,
                     conf: Config,
                     jobStarted: Instant,
                     inputRecordCount: Option[Long]): SaveResult = {
@@ -104,7 +107,7 @@ class TransformationJob(operationDef: OperationDef,
     val saveResults = SaveResult(stats, warnings = stats.warnings, hiveTablesUpdates = outputCatalogTable)
 
     val readerMode = if (isIncremental) ReaderMode.IncrementalPostProcessing else ReaderMode.Batch
-    val metastoreReaderPostProcess = metastore.getMetastoreReader(inputTables :+ outputTable.name, outputTable.name, infoDate, runReason, readerMode)
+    val metastoreReaderPostProcess = metastore.getMetastoreReader(inputTables :+ outputTable.name, outputTable.name, infoDate, runReason, readerMode, taskId)
 
     try {
       transformer.postProcess(

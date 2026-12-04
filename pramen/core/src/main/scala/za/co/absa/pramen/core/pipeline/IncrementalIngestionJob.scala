@@ -35,6 +35,7 @@ import za.co.absa.pramen.core.utils.SparkUtils
 import za.co.absa.pramen.core.utils.SparkUtils._
 
 import java.time.{Instant, LocalDate}
+import java.util.UUID
 
 class IncrementalIngestionJob(operationDef: OperationDef,
                               metastore: Metastore,
@@ -67,11 +68,11 @@ class IncrementalIngestionJob(operationDef: OperationDef,
       0
   }
 
-  override def preRunCheckJob(infoDate: LocalDate, runReason: TaskRunReason, jobConfig: Config, dependencyWarnings: Seq[DependencyWarning]): JobPreRunResult = {
+  override def preRunCheckJob(infoDate: LocalDate, runReason: TaskRunReason, taskId: UUID, jobConfig: Config, dependencyWarnings: Seq[DependencyWarning]): JobPreRunResult = {
     JobPreRunResult(JobPreRunStatus.Ready, None, dependencyWarnings, Nil)
   }
 
-  override def validate(infoDate: LocalDate, runReason: TaskRunReason, jobConfig: Config): Reason = {
+  override def validate(infoDate: LocalDate, runReason: TaskRunReason, taskId: UUID, jobConfig: Config): Reason = {
     if (bulkLoadCurrent.nonEmpty) {
       return Reason.NotReady("Incremental ingestion is not supported for bulk load operations at the moment.")
     }
@@ -94,7 +95,7 @@ class IncrementalIngestionJob(operationDef: OperationDef,
     validateReadiness(infoDate, om, sourceHasInfoDate, isReRun)
   }
 
-  override def run(infoDate: LocalDate, runReason: TaskRunReason, conf: Config): RunResult = {
+  override def run(infoDate: LocalDate, runReason: TaskRunReason, taskId: UUID, conf: Config): RunResult = {
     val columns = if (sourceTable.transformations.isEmpty && sourceTable.filters.isEmpty) {
       sourceTable.columns
     } else {
@@ -144,6 +145,7 @@ class IncrementalIngestionJob(operationDef: OperationDef,
   override def save(df: DataFrame,
                     infoDate: LocalDate,
                     runReason: TaskRunReason,
+                    taskId: UUID,
                     conf: Config,
                     jobStarted: Instant,
                     inputRecordCount: Option[Long]): SaveResult = {
@@ -200,7 +202,7 @@ class IncrementalIngestionJob(operationDef: OperationDef,
       source.postProcess(
         sourceTable.query,
         outputTable.name,
-        metastore.getMetastoreReader(Seq(outputTable.name), outputTable.name, infoDate, runReason, ReaderMode.IncrementalPostProcessing),
+        metastore.getMetastoreReader(Seq(outputTable.name), outputTable.name, infoDate, runReason, ReaderMode.IncrementalPostProcessing, taskId),
         infoDate,
         operationDef.extraOptions
       )

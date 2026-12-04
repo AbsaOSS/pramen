@@ -24,6 +24,7 @@ import za.co.absa.pramen.core.metastore.model.{MetaTable, ReaderMode, TrackingTa
 import za.co.absa.pramen.core.utils.hive.HiveHelper
 
 import java.time.LocalDate
+import java.util.UUID
 
 trait Metastore {
   def getRegisteredTables: Seq[String]
@@ -55,13 +56,13 @@ trait Metastore {
 
   def getStats(tableName: String, infoDate: LocalDate): MetaTableStats
 
-  def getMetastoreReader(tables: Seq[String], outputTable: String, infoDate: LocalDate, runReason: TaskRunReason, readMode: ReaderMode): MetastoreReader
+  def getMetastoreReader(tables: Seq[String], outputTable: String, infoDate: LocalDate, runReason: TaskRunReason, readMode: ReaderMode, taskId: UUID): MetastoreReader
 
   def setTableIncremental(table: String): Unit
 
   def isTableIncremental(table: String): Boolean
 
-  def addTrackingTables(trackingTables: Seq[TrackingTable])
+  def addTrackingTables(trackingTables: Seq[TrackingTable]): Unit
 
   def addSinkTables(sinkTables: Seq[String]): Unit
 

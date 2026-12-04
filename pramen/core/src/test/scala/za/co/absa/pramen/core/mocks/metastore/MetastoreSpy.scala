@@ -29,6 +29,7 @@ import za.co.absa.pramen.core.mocks.utils.hive.QueryExecutorMock
 import za.co.absa.pramen.core.utils.hive.{HiveHelper, HiveHelperSql, HiveQueryTemplates}
 
 import java.time.LocalDate
+import java.util.UUID
 import scala.collection.mutable
 import scala.collection.mutable.ListBuffer
 
@@ -43,6 +44,7 @@ class MetastoreSpy(registeredTables: Seq[String] = Seq("table1", "table2"),
                    isTableEmpty: Boolean = false,
                    trackDays: Int = 0,
                    failHive: Boolean = false,
+                   pipelineIdIn: UUID = UUID.fromString("00000000-0000-0000-0000-000000000001"),
                    batchIdIn: Long = 123L,
                    readOptions: Map[String, String] = Map.empty[String, String],
                    writeOptions: Map[String, String] = Map.empty[String, String]) extends Metastore {
@@ -110,7 +112,7 @@ class MetastoreSpy(registeredTables: Seq[String] = Seq("table1", "table2"),
     stats
   }
 
-  override def getMetastoreReader(tables: Seq[String], outputTable: String, infoDate: LocalDate, taskRunReason: TaskRunReason, readMode: ReaderMode): MetastoreReader = {
+  override def getMetastoreReader(tables: Seq[String], outputTable: String, infoDate: LocalDate, taskRunReason: TaskRunReason, readMode: ReaderMode, taskIdIn: UUID): MetastoreReader = {
     val metastore = this
 
     new MetastoreReaderIncremental {
@@ -183,6 +185,10 @@ class MetastoreSpy(registeredTables: Seq[String] = Seq("table1", "table2"),
       override def commitIncrementalOutputTable(tableName: String, trackingName: String): Unit = {}
 
       override def commitIncrementalStage(): Unit = {}
+
+      override def pipelineId: UUID = pipelineIdIn
+
+      override def taskId: UUID = taskIdIn
 
       override def batchId: Long = batchIdIn
     }

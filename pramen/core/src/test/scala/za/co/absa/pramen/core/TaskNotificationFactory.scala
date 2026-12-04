@@ -16,13 +16,14 @@
 
 package za.co.absa.pramen.core
 
+import za.co.absa.pramen.api.SchemaDifference
 import za.co.absa.pramen.api.status._
-import za.co.absa.pramen.api.{MetaTableDef, SchemaDifference}
 
 import java.time.{Instant, LocalDate}
+import java.util.UUID
 
 object TaskNotificationFactory {
-  def getDummyTaskNotification(taskId: String = java.util.UUID.randomUUID.toString,
+  def getDummyTaskNotification(taskId: UUID = java.util.UUID.randomUUID(),
                                taskDef: TaskDef = TaskDefFactory.getDummyTaskNotification(),
                                runInfo: Option[RunInfo] = Some(RunInfo(
                                  LocalDate.of(2022, 2, 18),

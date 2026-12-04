@@ -21,6 +21,7 @@ import za.co.absa.pramen.api.offset.DataOffset
 import za.co.absa.pramen.api.status.TaskRunReason
 
 import java.time.LocalDate
+import java.util.UUID
 
 /**
   * Metastore reader allows querying tables registered at the 'metastore' section of the configuration.
@@ -146,8 +147,15 @@ trait MetastoreReader {
     */
   def isIncremental: Boolean
 
+  /** Retrieves the unique identifier of the current executed pipeline. Corresponds to 'pipeline_id' in 'journal' and 'executions' tables. */
+  def pipelineId: UUID
+
+  /** Retrieves the unique identifier of the executed task (unique for a job and information date). Corresponds to 'task_id' in 'journal' table for this task. */
+  def taskId: UUID
+
   /** Retrieves the unique identifier of the current batch being processed. It is unique for a session. */
   def batchId: Long
+
 
   /**
     * Returns an object that allows accessing metadata of metastore tables.

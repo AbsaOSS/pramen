@@ -24,12 +24,15 @@ import za.co.absa.pramen.core.bookkeeper.Bookkeeper
 import za.co.absa.pramen.core.metastore.model.MetaTable
 
 import java.time.{Instant, LocalDate}
+import java.util.UUID
 
 abstract class MetastoreReaderBase(metastore: Metastore,
                                    metadata: MetadataManager,
                                    bookkeeper: Bookkeeper,
                                    tables: Seq[String],
                                    infoDate: LocalDate,
+                                   val pipelineId: UUID,
+                                   val taskId: UUID,
                                    val batchId: Long,
                                    runReason: TaskRunReason) extends MetastoreReader {
   override def getTable(tableName: String, infoDateFrom: Option[LocalDate], infoDateTo: Option[LocalDate]): DataFrame = {

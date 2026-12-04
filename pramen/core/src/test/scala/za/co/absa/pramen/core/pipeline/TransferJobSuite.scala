@@ -33,6 +33,7 @@ import za.co.absa.pramen.core.mocks.metastore.MetastoreSpy
 import za.co.absa.pramen.core.utils.SparkUtils
 
 import java.time.{Instant, LocalDate}
+import java.util.UUID
 
 class TransferJobSuite extends AnyWordSpec with SparkTestBase with TextComparisonFixture with TempDirFixture {
   import spark.implicits._
@@ -47,7 +48,7 @@ class TransferJobSuite extends AnyWordSpec with SparkTestBase with TextCompariso
     "return Ready when the input table is available" in {
       val (job, _) = getUseCase()
 
-      val actual = job.preRunCheckJob(infoDate, runReason, conf, Nil)
+      val actual = job.preRunCheckJob(infoDate, runReason, UUID.randomUUID(), conf, Nil)
 
       assert(actual == JobPreRunResult(JobPreRunStatus.Ready, Some(5), Nil, Nil))
     }
@@ -55,7 +56,7 @@ class TransferJobSuite extends AnyWordSpec with SparkTestBase with TextCompariso
     "return NoData when the input table has no data" in {
       val (job, _) = getUseCase(numberOfRecords = 0)
 
-      val actual = job.preRunCheckJob(infoDate, runReason, conf, Nil)
+      val actual = job.preRunCheckJob(infoDate, runReason, UUID.randomUUID(), conf, Nil)
 
       assert(actual == JobPreRunResult(JobPreRunStatus.NoData(false), None, Nil, Nil))
     }
@@ -63,7 +64,7 @@ class TransferJobSuite extends AnyWordSpec with SparkTestBase with TextCompariso
     "return NoData with a failure when the input table has no data" in {
       val (job, _) = getUseCase(numberOfRecords = 0, failOnNoData = true)
 
-      val actual = job.preRunCheckJob(infoDate, runReason, conf, Nil)
+      val actual = job.preRunCheckJob(infoDate, runReason, UUID.randomUUID(), conf, Nil)
 
       assert(actual == JobPreRunResult(JobPreRunStatus.NoData(true), None, Nil, Nil))
     }
@@ -74,7 +75,7 @@ class TransferJobSuite extends AnyWordSpec with SparkTestBase with TextCompariso
 
       bk.setRecordCount("table1->sink", infoDate, 3, 3, None, 10000, 1001, isTableTransient = false)
 
-      val actual = job.preRunCheckJob(infoDate, runReason, conf, Nil)
+      val actual = job.preRunCheckJob(infoDate, runReason, UUID.randomUUID(), conf, Nil)
 
       assert(actual == JobPreRunResult(JobPreRunStatus.NeedsUpdate, Some(7), Nil, Nil))
     }
@@ -84,7 +85,7 @@ class TransferJobSuite extends AnyWordSpec with SparkTestBase with TextCompariso
 
       bk.setRecordCount("table1->sink", infoDate, 7, 3, None, 10000, 1001, isTableTransient = false)
 
-      val actual = job.preRunCheckJob(infoDate, runReason, conf, Nil)
+      val actual = job.preRunCheckJob(infoDate, runReason, UUID.randomUUID(), conf, Nil)
 
       assert(actual == JobPreRunResult(JobPreRunStatus.AlreadyRan, Some(7), Nil, Nil))
     }
@@ -93,7 +94,7 @@ class TransferJobSuite extends AnyWordSpec with SparkTestBase with TextCompariso
       val (job, _) = getUseCase(getCountException = new RuntimeException("Dummy Exception"))
 
       val ex = intercept[RuntimeException] {
-        job.preRunCheckJob(infoDate, runReason, conf, Nil)
+        job.preRunCheckJob(infoDate, runReason, UUID.randomUUID(), conf, Nil)
       }
 
       assert(ex.getMessage == "Dummy Exception")
@@ -104,7 +105,7 @@ class TransferJobSuite extends AnyWordSpec with SparkTestBase with TextCompariso
     "return Ready when there is some data" in {
       val (job, _) = getUseCase()
 
-      val result = job.validate(infoDate, runReason, conf)
+      val result = job.validate(infoDate, runReason, UUID.randomUUID(), conf)
 
       assert(result == Reason.Ready)
     }
@@ -112,7 +113,7 @@ class TransferJobSuite extends AnyWordSpec with SparkTestBase with TextCompariso
     "return Ready when the data frame is empty" in {
       val (job, _) = getUseCase(numberOfRecords = 0)
 
-      val result = job.validate(infoDate, runReason, conf)
+      val result = job.validate(infoDate, runReason, UUID.randomUUID(), conf)
 
       assert(result == Reason.Ready)
     }
@@ -120,7 +121,7 @@ class TransferJobSuite extends AnyWordSpec with SparkTestBase with TextCompariso
     "return Ready even when the reader throws" in {
       val (job, _) = getUseCase(getDataException = new RuntimeException("Dummy Exception"))
 
-      val result = job.validate(infoDate, runReason, conf)
+      val result = job.validate(infoDate, runReason, UUID.randomUUID(), conf)
 
       assert(result == Reason.Ready)
     }
@@ -130,7 +131,7 @@ class TransferJobSuite extends AnyWordSpec with SparkTestBase with TextCompariso
     "returns a dataframe when it is available" in {
       val (job, _) = getUseCase()
 
-      val actual = job.run(infoDate, runReason, conf).data
+      val actual = job.run(infoDate, runReason, UUID.randomUUID(), conf).data
 
       assert(actual.count() == 5)
     }
@@ -139,12 +140,12 @@ class TransferJobSuite extends AnyWordSpec with SparkTestBase with TextCompariso
       withTempDirectory("cached_transfer_data") { tempDir =>
         val (job, _) = getUseCase(tempDirectory = Option(tempDir), disableCountQuery = true)
 
-        val preRunCheck = job.preRunCheckJob(infoDate, runReason, conf, Seq.empty)
+        val preRunCheck = job.preRunCheckJob(infoDate, runReason, UUID.randomUUID(), conf, Seq.empty)
         assert(preRunCheck.status == JobPreRunStatus.Ready)
         assert(preRunCheck.inputRecordsCount.contains(5))
         assert(TransientTableManager.hasDataForTheDate("source_cache://testsource|table1|2022-01-18", infoDate))
 
-        val runResult = job.run(infoDate, runReason, conf)
+        val runResult = job.run(infoDate, runReason, UUID.randomUUID(), conf)
 
         val df = runResult.data
 
@@ -159,7 +160,7 @@ class TransferJobSuite extends AnyWordSpec with SparkTestBase with TextCompariso
       val (job, _) = getUseCase(disableCountQuery = true)
 
       val ex = intercept[IllegalArgumentException] {
-        job.run(infoDate, runReason, conf)
+        job.run(infoDate, runReason, UUID.randomUUID(), conf)
       }
 
       assert(ex.getMessage.contains("a temporary directory in Hadoop (HDFS, S3, etc) should be set at 'pramen.temporary.directory'"))
@@ -169,7 +170,7 @@ class TransferJobSuite extends AnyWordSpec with SparkTestBase with TextCompariso
       val (job, _) = getUseCase(getDataException = new RuntimeException("Dummy Exception"))
 
       val ex = intercept[RuntimeException] {
-        job.run(infoDate, runReason, conf)
+        job.run(infoDate, runReason, UUID.randomUUID(), conf)
       }
 
       assert(ex.getMessage == "Dummy Exception")
@@ -202,9 +203,9 @@ class TransferJobSuite extends AnyWordSpec with SparkTestBase with TextCompariso
 
       val (job, _) = getUseCase(transferTable = transferTable)
 
-      val dfIn = job.run(infoDate, runReason, conf).data
+      val dfIn = job.run(infoDate, runReason, UUID.randomUUID(), conf).data
 
-      val dfOut = job.postProcessing(dfIn, infoDate, conf).orderBy("b1")
+      val dfOut = job.postProcessing(dfIn, infoDate, UUID.randomUUID(), conf).orderBy("b1")
 
       val actualData = SparkUtils.dataFrameToJson(dfOut)
 
@@ -220,10 +221,10 @@ class TransferJobSuite extends AnyWordSpec with SparkTestBase with TextCompariso
 
       val (job, _) = getUseCase(transferTable = transferTable)
 
-      val dfIn = job.run(infoDate, runReason, conf).data
+      val dfIn = job.run(infoDate, runReason, UUID.randomUUID(), conf).data
 
       assertThrows[AnalysisException] {
-        job.postProcessing(dfIn, infoDate, conf)
+        job.postProcessing(dfIn, infoDate, UUID.randomUUID(), conf)
       }
     }
   }
@@ -232,7 +233,7 @@ class TransferJobSuite extends AnyWordSpec with SparkTestBase with TextCompariso
     "update the bookkeeper after the save" in {
       val (job, bk) = getUseCase()
 
-      job.save(exampleDf, infoDate, runReason, conf, Instant.now(), Some(10L))
+      job.save(exampleDf, infoDate, runReason, UUID.randomUUID(), conf, Instant.now(), Some(10L))
 
       val outputTable = "table1->sink"
 

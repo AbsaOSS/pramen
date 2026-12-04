@@ -16,15 +16,16 @@
 
 package za.co.absa.pramen.core.mocks
 
+import za.co.absa.pramen.api.SchemaDifference
 import za.co.absa.pramen.api.status._
-import za.co.absa.pramen.api.{MetaTableDef, SchemaDifference}
 import za.co.absa.pramen.core.TaskDefFactory
 import za.co.absa.pramen.core.metastore.model.MetaTable
 
 import java.time.{Instant, LocalDate}
+import java.util.UUID
 
 object TaskResultFactory {
-  def getDummyTaskResult(taskId: String = java.util.UUID.randomUUID.toString,
+  def getDummyTaskResult(taskId: UUID = UUID.fromString("00000000-0000-0000-0000-000000000001"),
                          taskDef: TaskDef = TaskDefFactory.getDummyTaskNotification(name = "DummyJob", outputTable = MetaTable.getMetaTableDef(MetaTableFactory.getDummyMetaTable(name = "table_out"))),
                          runStatus: RunStatus = RunStatus.Succeeded(Some(100), Some(200), None, Some(1000), TaskRunReason.New, Nil, Nil, Nil, Nil),
                          runInfo: Option[RunInfo] = Some(RunInfo(LocalDate.of(2022, 2, 18), Instant.ofEpochSecond(1234), Instant.ofEpochSecond(5678))),
