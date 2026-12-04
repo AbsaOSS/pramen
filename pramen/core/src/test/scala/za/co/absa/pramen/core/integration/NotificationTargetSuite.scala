@@ -40,7 +40,6 @@ class NotificationTargetSuite extends AnyWordSpec with SparkTestBase with TempDi
       withTempDirectory("notification_targets") { tempDir =>
         val fsUtils = new FsUtils(spark.sparkContext.hadoopConfiguration, tempDir)
 
-
         val conf = getConfig(tempDir)
         val exitCode = AppRunner.runPipeline(conf)
 
