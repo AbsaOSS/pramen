@@ -17,7 +17,6 @@
 package za.co.absa.pramen.core.notify.pipeline
 
 import com.typesafe.config.Config
-import za.co.absa.pramen.core.app.config.RuntimeConfig
 import za.co.absa.pramen.core.app.config.RuntimeConfig.{DRY_RUN, UNDERCOVER}
 import za.co.absa.pramen.core.config.Keys
 import za.co.absa.pramen.core.utils.ConfigUtils
@@ -56,6 +55,10 @@ object PipelineNotificationDirector {
 
     notification.pipelineInfo.pipelineNotificationFailures.foreach(pipelineNotificationFailure =>
       notificationBuilder.addPipelineNotificationFailure(pipelineNotificationFailure)
+    )
+
+    notification.pipelineInfo.eventListenerFailures.foreach(eventListenerFailure =>
+      notificationBuilder.addEventListenerFailure(eventListenerFailure)
     )
 
     notificationBuilder.addCustomEntries(notification.customEntries)

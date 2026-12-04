@@ -19,9 +19,11 @@ package za.co.absa.pramen.core.tests.notify.pipeline
 import com.typesafe.config.{Config, ConfigFactory}
 import org.scalatest.wordspec.AnyWordSpec
 import za.co.absa.pramen.api.RunMode
+import za.co.absa.pramen.api.event.PramenEvent
 import za.co.absa.pramen.api.notification.NotificationEntry.Paragraph
 import za.co.absa.pramen.api.notification._
 import za.co.absa.pramen.api.status._
+import za.co.absa.pramen.core.TaskDefFactory
 import za.co.absa.pramen.core.exceptions.{CmdFailedException, ProcessFailedException}
 import za.co.absa.pramen.core.fixtures.TextComparisonFixture
 import za.co.absa.pramen.core.mocks.{RunStatusFactory, SchemaDifferenceFactory, TaskResultFactory, TestPrototypes}
@@ -31,6 +33,7 @@ import za.co.absa.pramen.core.notify.pipeline.{PipelineNotificationBuilderHtml, 
 import za.co.absa.pramen.core.utils.ResourceUtils
 
 import java.time.{Instant, LocalDate}
+import java.util.UUID
 
 class PipelineNotificationBuilderHtmlSuite extends AnyWordSpec with TextComparisonFixture {
   private val megabyte = 1024L * 1024L
@@ -323,6 +326,39 @@ class PipelineNotificationBuilderHtmlSuite extends AnyWordSpec with TextComparis
 
       assert(actual.contains(
         """<pre>java.lang.RuntimeException: Test exception""".stripMargin.replaceAll("\\r\\n", "\\n")
+      ))
+    }
+  }
+
+  "renderEventListenerFailures" should {
+    "render event listener failures" in {
+      val notificationBuilder = getBuilder()
+      val messageBuilder = new MessageBuilderHtml(emptyConfig)
+
+      val taskDef1 = TaskDefFactory.getDummyTaskNotification(name = "Job 1", outputTable = TestPrototypes.metaTableDef)
+      val taskDef2 = TaskResultFactory.getDummyTaskResult()
+      val infoDate = LocalDate.of(2028, 2, 18)
+
+      val ex = new RuntimeException("Test exception")
+      notificationBuilder.addEventListenerFailure(PramenEventListenerFailure.PramenEventConnectFailure("com.example.MyEventListener1",ex))
+      notificationBuilder.addEventListenerFailure(PramenEventListenerFailure.PramenEventTaskFailure("com.example.MyEventListener2",
+        PramenEvent.TaskStartEvent(TaskToRun(UUID.randomUUID(), taskDef1, infoDate, TaskRunReason.New), Instant.ofEpochSecond(1234567L)), ex))
+      notificationBuilder.addEventListenerFailure(PramenEventListenerFailure.PramenEventTaskFailure("com.example.MyEventListener3",
+        PramenEvent.TaskFinishEvent(taskDef2, Instant.ofEpochSecond(1234567L), Instant.ofEpochSecond(1234867L)), ex))
+
+      val actual = notificationBuilder.renderEventListenerFailures(messageBuilder)
+        .renderBody
+
+      assert(actual.contains(
+        """Event listener 'com.example.MyEventListener1' failed on initialization/connection with error: java.lang.RuntimeException: Test exception"""
+      ))
+
+      assert(actual.contains(
+        """Event listener 'com.example.MyEventListener2' failed on a task start event for task 'table1' for '2028-02-18' with error: java.lang.RuntimeException: Test exception"""
+      ))
+
+      assert(actual.contains(
+        """Event listener 'com.example.MyEventListener3' failed on a task finish event for task 'table_out' for 2022-02-18 with error: java.lang.RuntimeException: Test exception"""
       ))
     }
   }

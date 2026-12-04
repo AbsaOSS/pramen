@@ -18,7 +18,9 @@ package za.co.absa.pramen.core.notify.pipeline
 
 import com.typesafe.config.Config
 import org.slf4j.LoggerFactory
+import za.co.absa.pramen.api.event.PramenEvent
 import za.co.absa.pramen.api.notification._
+import za.co.absa.pramen.api.status.PramenEventListenerFailure.{PramenEventConnectFailure, PramenEventTaskFailure}
 import za.co.absa.pramen.api.status.RunStatus._
 import za.co.absa.pramen.api.status._
 import za.co.absa.pramen.api.{DataFormat, FieldChange, RunMode, SchemaDifference}
@@ -502,10 +504,23 @@ class PipelineNotificationBuilderHtml(implicit conf: Config) extends PipelineNot
   private[core] def renderEventListenerFailures(builder: MessageBuilderHtml): MessageBuilder = {
     eventListenerFailures.foreach { failure =>
       val notificationErrorsParagraph = ParagraphBuilder()
-        .withText(s"Failed to send pipeline notification via '${failure.eventListenerClass}': ${renderExceptionBrief(failure.ex)}", Style.Exception)
+        .withText(s"Event listener '${failure.eventListenerClass}' failed on ${renderPramenEventFailure(failure)} with error: ${renderExceptionBrief(failure.ex)}", Style.Exception)
       builder.withParagraph(notificationErrorsParagraph)
     }
     builder
+  }
+
+  private[core] def renderPramenEventFailure(failure: PramenEventListenerFailure): String = {
+    failure match {
+      case PramenEventTaskFailure(_, event, _) =>
+        event match {
+          case PramenEvent.TaskStartEvent(task, _)     => s"a task start event for task '${task.taskDef.outputTable.name}' for '${task.infoDate}'"
+          case PramenEvent.TaskFinishEvent(task, _, _) =>
+            val infoDateStr = task.runInfo.map(r => s" for ${r.infoDate.toString}").getOrElse("")
+            s"a task finish event for task '${task.taskDef.outputTable.name}'$infoDateStr"
+        }
+      case _: PramenEventConnectFailure => "initialization/connection"
+    }
   }
 
   private[core] def renderNotificationTargetErrors(builder: MessageBuilderHtml, notificationTargetErrors: ListBuffer[NotificationFailure]): MessageBuilder = {
