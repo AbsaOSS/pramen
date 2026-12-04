@@ -37,6 +37,7 @@ import za.co.absa.pramen.core.utils.SparkUtils
 
 import java.sql.SQLSyntaxErrorException
 import java.time.{Instant, LocalDate}
+import java.util.UUID
 
 class IngestionJobSuite extends AnyWordSpec with SparkTestBase with TextComparisonFixture with RelationalDbFixture with TempDirFixture {
   import spark.implicits._
@@ -124,7 +125,7 @@ class IngestionJobSuite extends AnyWordSpec with SparkTestBase with TextComparis
 
         bk.setRecordCount("table1", infoDate, 4, 4, None, 123, 456, isTableTransient = false)
 
-        val result = job.preRunCheckJob(infoDate, runReason, conf, Nil)
+        val result = job.preRunCheckJob(infoDate, runReason, UUID.randomUUID(), conf, Nil)
 
         assert(result.status == JobPreRunStatus.AlreadyRan)
       }
@@ -135,7 +136,7 @@ class IngestionJobSuite extends AnyWordSpec with SparkTestBase with TextComparis
 
           bk.setRecordCount("table1", infoDate, 100, 100, None, 123, 456, isTableTransient = false)
 
-          val result = job.preRunCheckJob(infoDate, runReason, conf, Nil)
+          val result = job.preRunCheckJob(infoDate, runReason, UUID.randomUUID(), conf, Nil)
 
           assert(result.status == JobPreRunStatus.NeedsUpdate)
         }
@@ -145,7 +146,7 @@ class IngestionJobSuite extends AnyWordSpec with SparkTestBase with TextComparis
 
           bk.setRecordCount("table1", infoDate, 100, 100, None, 123, 456, isTableTransient = false)
 
-          val result = job.preRunCheckJob(infoDate, runReason, conf, Nil)
+          val result = job.preRunCheckJob(infoDate, runReason, UUID.randomUUID(), conf, Nil)
 
           assert(result.status == JobPreRunStatus.NeedsUpdate)
         }
@@ -155,7 +156,7 @@ class IngestionJobSuite extends AnyWordSpec with SparkTestBase with TextComparis
         "some records, default minimum records" in {
           val (_, _, job) = getUseCase()
 
-          val result = job.preRunCheckJob(infoDate, runReason, conf, Nil)
+          val result = job.preRunCheckJob(infoDate, runReason, UUID.randomUUID(), conf, Nil)
 
           assert(result.status == JobPreRunStatus.Ready)
         }
@@ -163,7 +164,7 @@ class IngestionJobSuite extends AnyWordSpec with SparkTestBase with TextComparis
         "some records, custom minimum records" in {
           val (_, _, job) = getUseCase(minRecords = Some(3))
 
-          val result = job.preRunCheckJob(infoDate, runReason, conf, Nil)
+          val result = job.preRunCheckJob(infoDate, runReason, UUID.randomUUID(), conf, Nil)
 
           assert(result.status == JobPreRunStatus.Ready)
         }
@@ -171,7 +172,7 @@ class IngestionJobSuite extends AnyWordSpec with SparkTestBase with TextComparis
         "empty table, custom zero minimum records" in {
           val (_, _, job) = getUseCase(minRecords = Some(0), sourceTable = "empty")
 
-          val result = job.preRunCheckJob(infoDate, runReason, conf, Nil)
+          val result = job.preRunCheckJob(infoDate, runReason, UUID.randomUUID(), conf, Nil)
 
           assert(result.status == JobPreRunStatus.Ready)
         }
@@ -181,7 +182,7 @@ class IngestionJobSuite extends AnyWordSpec with SparkTestBase with TextComparis
         "no records, default minimum records" in {
           val (_, _, job) = getUseCase(sourceTable = "empty")
 
-          val result = job.preRunCheckJob(infoDate, runReason, conf, Nil)
+          val result = job.preRunCheckJob(infoDate, runReason, UUID.randomUUID(), conf, Nil)
 
           assert(result.status == JobPreRunStatus.NoData(false))
         }
@@ -191,7 +192,7 @@ class IngestionJobSuite extends AnyWordSpec with SparkTestBase with TextComparis
         "new job, some records, custom minimum records" in {
           val (_, _, job) = getUseCase(minRecords = Some(5))
 
-          val result = job.preRunCheckJob(infoDate, runReason, conf, Nil)
+          val result = job.preRunCheckJob(infoDate, runReason, UUID.randomUUID(), conf, Nil)
 
           assert(result.status == JobPreRunStatus.InsufficientData(4, 5, None))
         }
@@ -201,7 +202,7 @@ class IngestionJobSuite extends AnyWordSpec with SparkTestBase with TextComparis
 
           bk.setRecordCount("table1", infoDate, 100, 100, None, 123, 456, isTableTransient = false)
 
-          val result = job.preRunCheckJob(infoDate, runReason, conf, Nil)
+          val result = job.preRunCheckJob(infoDate, runReason, UUID.randomUUID(), conf, Nil)
 
           assert(result.status == JobPreRunStatus.InsufficientData(4, 5, Some(100)))
         }
@@ -216,7 +217,7 @@ class IngestionJobSuite extends AnyWordSpec with SparkTestBase with TextComparis
 
         bk.setRecordCount("table1", noDataInfoDate, 4, 4, None, 123, 456, isTableTransient = false)
 
-        val result = job.preRunCheckJob(noDataInfoDate, runReason, conf, Nil)
+        val result = job.preRunCheckJob(noDataInfoDate, runReason, UUID.randomUUID(), conf, Nil)
 
         assert(result.status == JobPreRunStatus.AlreadyRan)
       }
@@ -228,7 +229,7 @@ class IngestionJobSuite extends AnyWordSpec with SparkTestBase with TextComparis
 
         bk.setRecordCount("table1", noDataInfoDate, 30, 30, None, 123, 456, isTableTransient = false)
 
-        val result = job.preRunCheckJob(noDataInfoDate, runReason, conf, Nil)
+        val result = job.preRunCheckJob(noDataInfoDate, runReason, UUID.randomUUID(), conf, Nil)
 
         assert(result.status == JobPreRunStatus.NeedsUpdate)
       }
@@ -238,7 +239,7 @@ class IngestionJobSuite extends AnyWordSpec with SparkTestBase with TextComparis
 
         val noDataInfoDate = infoDate.plusDays(1)
 
-        val result = job.preRunCheckJob(noDataInfoDate, runReason, conf, Nil)
+        val result = job.preRunCheckJob(noDataInfoDate, runReason, UUID.randomUUID(), conf, Nil)
 
         assert(result.status == JobPreRunStatus.Ready)
       }
@@ -248,7 +249,7 @@ class IngestionJobSuite extends AnyWordSpec with SparkTestBase with TextComparis
 
         val noDataInfoDate = infoDate.plusDays(3)
 
-        val result = job.preRunCheckJob(noDataInfoDate, runReason, conf, Nil)
+        val result = job.preRunCheckJob(noDataInfoDate, runReason, UUID.randomUUID(), conf, Nil)
 
         assert(result.status == JobPreRunStatus.NoData(false))
       }
@@ -259,7 +260,7 @@ class IngestionJobSuite extends AnyWordSpec with SparkTestBase with TextComparis
     "return Ready" in {
       val (_, _, job) = getUseCase(sourceTable = "empty")
 
-      val result = job.validate(infoDate, runReason: TaskRunReason, conf)
+      val result = job.validate(infoDate, runReason: TaskRunReason, UUID.randomUUID(), conf)
 
       assert(result == Reason.Ready)
     }
@@ -269,7 +270,7 @@ class IngestionJobSuite extends AnyWordSpec with SparkTestBase with TextComparis
     "get the source data frame" in {
       val (_, _, job) = getUseCase()
 
-      val runResult = job.run(infoDate, runReason: TaskRunReason, conf)
+      val runResult = job.run(infoDate, runReason: TaskRunReason, UUID.randomUUID(), conf)
 
       val df = runResult.data
 
@@ -287,12 +288,12 @@ class IngestionJobSuite extends AnyWordSpec with SparkTestBase with TextComparis
 
         val (_, _, job) = getUseCase(tempDirectory = Option(tempDir), disableCountQuery = true)
 
-        val preRunCheck = job.preRunCheckJob(infoDate, runReason, conf, Seq.empty)
+        val preRunCheck = job.preRunCheckJob(infoDate, runReason, UUID.randomUUID(), conf, Seq.empty)
         assert(preRunCheck.status == JobPreRunStatus.Ready)
         assert(preRunCheck.inputRecordsCount.contains(4))
         assert(TransientTableManager.hasDataForTheDate("source_cache://jdbc|company|2022-02-18", infoDate))
 
-        val runResult = job.run(infoDate, runReason: TaskRunReason, conf)
+        val runResult = job.run(infoDate, runReason: TaskRunReason, UUID.randomUUID(), conf)
 
         val df = runResult.data
 
@@ -312,7 +313,7 @@ class IngestionJobSuite extends AnyWordSpec with SparkTestBase with TextComparis
       val (_, _, job) = getUseCase(disableCountQuery = true)
 
       val ex = intercept[IllegalArgumentException] {
-        job.run(infoDate, runReason: TaskRunReason, conf)
+        job.run(infoDate, runReason: TaskRunReason, UUID.randomUUID(), conf)
       }
 
       assert(ex.getMessage.contains("a temporary directory in Hadoop (HDFS, S3, etc) should be set at 'pramen.temporary.directory'"))
@@ -322,7 +323,7 @@ class IngestionJobSuite extends AnyWordSpec with SparkTestBase with TextComparis
       val (_, _, job) = getUseCase(sourceTable = "noSuchTable")
 
       val ex = intercept[SQLSyntaxErrorException] {
-        job.run(infoDate, runReason: TaskRunReason, conf)
+        job.run(infoDate, runReason: TaskRunReason, UUID.randomUUID(), conf)
       }
 
       assert(ex.getMessage.contains("NOSUCHTABLE"))
@@ -350,11 +351,11 @@ class IngestionJobSuite extends AnyWordSpec with SparkTestBase with TextComparis
           |} ]""".stripMargin
       val (_, _, job) = getUseCase()
 
-      val runResult = job.run(infoDate, runReason: TaskRunReason, conf)
+      val runResult = job.run(infoDate, runReason: TaskRunReason, UUID.randomUUID(), conf)
 
       val dfIn = runResult.data
 
-      val dfOut = job.postProcessing(dfIn, infoDate, conf).orderBy("ID")
+      val dfOut = job.postProcessing(dfIn, infoDate, UUID.randomUUID(), conf).orderBy("ID")
 
       val actualData = SparkUtils.dataFrameToJson(dfOut)
 
@@ -366,7 +367,7 @@ class IngestionJobSuite extends AnyWordSpec with SparkTestBase with TextComparis
     "save the dataframe to the metastore" in {
       val (_, mt, job) = getUseCase()
 
-      val saveResult = job.save(exampleDf, infoDate, runReason: TaskRunReason, conf, Instant.now(), Some(150))
+      val saveResult = job.save(exampleDf, infoDate, runReason: TaskRunReason, UUID.randomUUID(), conf, Instant.now(), Some(150))
 
       val stats = saveResult.stats
 

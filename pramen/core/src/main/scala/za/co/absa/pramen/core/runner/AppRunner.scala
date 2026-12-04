@@ -81,6 +81,7 @@ object AppRunner {
       jobs       <- filterJobs(state, jobsOrig, appContext.appConfig.runtimeConfig)
       _          <- runStartupHook(state, appContext.appConfig.hookConfig)
       _          <- validateShutdownHook(state, appContext.appConfig.hookConfig)
+      _          <- initEventListeners(state)
       _          <- initPipelineNotificationTargets(state)
       _          <- validatePipeline(jobs, state, appContext, spark)
       _          <- runPipeline(conf, jobs, state, appContext, taskRunner, spark)
@@ -158,7 +159,7 @@ object AppRunner {
                                      spark: SparkSession): Try[AppContext] = {
     handleFailure(Try {
       PramenImpl.instance.asInstanceOf[PramenImpl].setPipelineState(state)
-      AppContextImpl(conf, state.getBatchId)
+      AppContextImpl(conf, state.getPipelineId, state.getBatchId)
     }, state, "initialization of the pipeline")
   }
 
@@ -175,6 +176,12 @@ object AppRunner {
     handleFailure(Try {
       state.asInstanceOf[PipelineStateImpl].initNotificationTargets()
     }, state, "Initialization of piepline notification targets")
+  }
+
+  private[core] def initEventListeners(implicit state: PipelineState): Try[Unit] = {
+    handleFailure(Try {
+      state.asInstanceOf[PipelineStateImpl].initEventListeners()
+    }, state, "Initialization of event listeners")
   }
 
   private[core] def getSparkSession(implicit conf: Config,

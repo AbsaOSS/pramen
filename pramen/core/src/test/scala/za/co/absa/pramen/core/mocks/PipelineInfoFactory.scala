@@ -17,9 +17,10 @@
 package za.co.absa.pramen.core.mocks
 
 import za.co.absa.pramen.api.PipelineInfo
-import za.co.absa.pramen.api.status.{PipelineNotificationFailure, PipelineStatus, RuntimeInfo}
+import za.co.absa.pramen.api.status.{PipelineNotificationFailure, PipelineStatus, PramenEventListenerFailure, RuntimeInfo}
 
 import java.time.{Instant, LocalDate}
+import java.util.UUID
 
 object PipelineInfoFactory {
   def getDummyPipelineInfo(pipelineName: String = "Dummy Pipeline",
@@ -33,10 +34,11 @@ object PipelineInfoFactory {
                            pipelineStatus: PipelineStatus = PipelineStatus.Success,
                            failureException: Option[Throwable] = None,
                            pipelineNotificationFailures: Seq[PipelineNotificationFailure] = Seq.empty,
-                           pipelineId: String = "dummy_pipeline_id",
+                           eventListenerFailures: Seq[PramenEventListenerFailure] = Seq.empty,
+                           pipelineId: UUID = UUID.fromString("00000000-0000-0000-0000-000000000000"),
                            tenant:  Option[String] = Some("Dummy tenant"),
                            country:  Option[String] = Some("noname"),
                            batchId: Long = 123L): PipelineInfo = {
-    PipelineInfo(pipelineName, pipelineDefinitionId, environment, runtimeInfo, startedAt, finishedAt, warningFlag, sparkApplicationId, pipelineStatus, failureException, pipelineNotificationFailures, pipelineId, tenant, country, batchId)
+    PipelineInfo(pipelineName, pipelineDefinitionId, environment, runtimeInfo, startedAt, finishedAt, warningFlag, sparkApplicationId, pipelineStatus, failureException, pipelineNotificationFailures, eventListenerFailures, pipelineId, tenant, country, batchId)
   }
 }

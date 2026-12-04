@@ -34,6 +34,7 @@ import za.co.absa.pramen.core.pipeline.JobBase.MINIMUM_RECORDS_KEY
 import za.co.absa.pramen.core.utils.SparkUtils
 
 import java.time.{Instant, LocalDate}
+import java.util.UUID
 
 class SinkJobSuite extends AnyWordSpec with SparkTestBase with TextComparisonFixture {
   import spark.implicits._
@@ -48,7 +49,7 @@ class SinkJobSuite extends AnyWordSpec with SparkTestBase with TextComparisonFix
     "return Ready when the input table is available" in {
       val (job, _) = getUseCase(tableDf = exampleDf)
 
-      val actual = job.preRunCheckJob(infoDate, runReason, conf, Nil)
+      val actual = job.preRunCheckJob(infoDate, runReason, UUID.randomUUID(), conf, Nil)
 
       assert(actual == JobPreRunResult(JobPreRunStatus.Ready, Some(3), Nil, Nil))
     }
@@ -56,7 +57,7 @@ class SinkJobSuite extends AnyWordSpec with SparkTestBase with TextComparisonFix
     "return Ready when the input table has no data" in {
       val (job, _) = getUseCase(tableDf = exampleDf.filter(col("a") > 3))
 
-      val actual = job.preRunCheckJob(infoDate, runReason, conf, Nil)
+      val actual = job.preRunCheckJob(infoDate, runReason, UUID.randomUUID(), conf, Nil)
 
       assert(actual == JobPreRunResult(JobPreRunStatus.Ready, Some(0), Nil, Nil))
     }
@@ -65,7 +66,7 @@ class SinkJobSuite extends AnyWordSpec with SparkTestBase with TextComparisonFix
       val (job, _) = getUseCase(tableException = new RuntimeException("Dummy Exception"))
 
       val ex = intercept[IllegalStateException] {
-        job.preRunCheckJob(infoDate, runReason, conf, Nil)
+        job.preRunCheckJob(infoDate, runReason, UUID.randomUUID(), conf, Nil)
       }
 
       assert(ex.getMessage == "Unable to read input table table1 for 2022-01-18.")
@@ -77,7 +78,7 @@ class SinkJobSuite extends AnyWordSpec with SparkTestBase with TextComparisonFix
     "return Ready when the data frame is not empty" in {
       val (job, _) = getUseCase(tableDf = exampleDf)
 
-      val result = job.validate(infoDate, runReason, conf)
+      val result = job.validate(infoDate, runReason, UUID.randomUUID(), conf)
 
       assert(result == Reason.Ready)
     }
@@ -85,7 +86,7 @@ class SinkJobSuite extends AnyWordSpec with SparkTestBase with TextComparisonFix
     "return Skip when the data frame is empty" in {
       val (job, _) = getUseCase(tableDf = exampleDf.filter(col("a") > 10))
 
-      val result = job.validate(infoDate, runReason, conf)
+      val result = job.validate(infoDate, runReason, UUID.randomUUID(), conf)
 
       assert(result.isInstanceOf[Reason.Skip])
     }
@@ -96,7 +97,7 @@ class SinkJobSuite extends AnyWordSpec with SparkTestBase with TextComparisonFix
 
       val (job, _) = getUseCase(sink = sink, tableDf = exampleDf)
 
-      val result = job.validate(infoDate, runReason, conf)
+      val result = job.validate(infoDate, runReason, UUID.randomUUID(), conf)
 
       assert(result == Reason.Ready)
     }
@@ -107,7 +108,7 @@ class SinkJobSuite extends AnyWordSpec with SparkTestBase with TextComparisonFix
 
       val (job, _) = getUseCase(sink = sink, tableDf = exampleDf)
 
-      val result = job.validate(infoDate, runReason, conf)
+      val result = job.validate(infoDate, runReason, UUID.randomUUID(), conf)
 
       assert(result.isInstanceOf[Reason.NotReady])
     }
@@ -117,7 +118,7 @@ class SinkJobSuite extends AnyWordSpec with SparkTestBase with TextComparisonFix
     "returns a dataframe when it is available" in {
       val (job, _) = getUseCase(tableDf = exampleDf)
 
-      val actual = job.run(infoDate, runReason, conf).data
+      val actual = job.run(infoDate, runReason, UUID.randomUUID(), conf).data
 
       assert(actual.count() == 3)
     }
@@ -126,7 +127,7 @@ class SinkJobSuite extends AnyWordSpec with SparkTestBase with TextComparisonFix
       val (job, _) = getUseCase(tableException = new RuntimeException("Dummy Exception"))
 
       val ex = intercept[IllegalStateException] {
-        job.run(infoDate, runReason, conf)
+        job.run(infoDate, runReason, UUID.randomUUID(), conf)
       }
 
       assert(ex.getMessage == "Unable to read input table table1 for 2022-01-18.")
@@ -153,9 +154,9 @@ class SinkJobSuite extends AnyWordSpec with SparkTestBase with TextComparisonFix
 
       val (job, _) = getUseCase(sinkTable = sinkTable, tableDf = exampleDf)
 
-      val dfIn = job.run(infoDate, runReason, conf).data
+      val dfIn = job.run(infoDate, runReason, UUID.randomUUID(), conf).data
 
-      val dfOut = job.postProcessing(dfIn, infoDate, conf).orderBy("b1")
+      val dfOut = job.postProcessing(dfIn, infoDate, UUID.randomUUID(), conf).orderBy("b1")
 
       val actualData = SparkUtils.dataFrameToJson(dfOut)
 
@@ -171,10 +172,10 @@ class SinkJobSuite extends AnyWordSpec with SparkTestBase with TextComparisonFix
 
       val (job, _) = getUseCase(sinkTable = sinkTable, tableDf = exampleDf)
 
-      val dfIn = job.run(infoDate, runReason, conf).data
+      val dfIn = job.run(infoDate, runReason, UUID.randomUUID(), conf).data
 
       val ex = intercept[IllegalStateException] {
-        job.postProcessing(dfIn, infoDate, conf).orderBy("b1")
+        job.postProcessing(dfIn, infoDate, UUID.randomUUID(), conf).orderBy("b1")
       }
 
       assert(ex.getMessage == "Preprocessing failed on the sink.")
@@ -189,7 +190,7 @@ class SinkJobSuite extends AnyWordSpec with SparkTestBase with TextComparisonFix
 
       val (job, bk) = getUseCase(tableDf = df, sink = sink)
 
-      job.save(df, infoDate, runReason, conf, Instant.now(), Some(10L))
+      job.save(df, infoDate, runReason, UUID.randomUUID(), conf, Instant.now(), Some(10L))
 
       val outputTable = "table1->mysink"
 
@@ -211,7 +212,7 @@ class SinkJobSuite extends AnyWordSpec with SparkTestBase with TextComparisonFix
       val (job, _) = getUseCase(tableDf = exampleDf, sink = sink)
 
       val ex = intercept[IllegalStateException] {
-        job.save(exampleDf, infoDate, runReason, conf, Instant.now(), Some(10L))
+        job.save(exampleDf, infoDate, runReason, UUID.randomUUID(), conf, Instant.now(), Some(10L))
       }
 
       assert(sink.connectCalled == 1)
@@ -231,7 +232,7 @@ class SinkJobSuite extends AnyWordSpec with SparkTestBase with TextComparisonFix
       val (job, _) = getUseCase(tableDf = exampleDf, sink = sink, conf = conf)
 
       val ex = intercept[RuntimeException] {
-        job.save(exampleDf, infoDate, runReason, conf, Instant.now(), Some(10L))
+        job.save(exampleDf, infoDate, runReason, UUID.randomUUID(), conf, Instant.now(), Some(10L))
       }
 
       assert(sink.connectCalled == 1)
@@ -247,7 +248,7 @@ class SinkJobSuite extends AnyWordSpec with SparkTestBase with TextComparisonFix
       val (job, _) = getUseCase(tableDf = exampleDf, sink = sink)
 
       val ex = intercept[RuntimeException] {
-        job.save(exampleDf, infoDate, runReason, conf, Instant.now(), Some(10L))
+        job.save(exampleDf, infoDate, runReason, UUID.randomUUID(), conf, Instant.now(), Some(10L))
       }
 
       assert(sink.connectCalled == 1)
@@ -261,7 +262,7 @@ class SinkJobSuite extends AnyWordSpec with SparkTestBase with TextComparisonFix
 
       val (job, _) = getUseCase(tableDf = exampleDf, sink = sink)
 
-      job.save(exampleDf, infoDate, runReason, conf, Instant.now(), Some(10L))
+      job.save(exampleDf, infoDate, runReason, UUID.randomUUID(), conf, Instant.now(), Some(10L))
 
       assert(sink.connectCalled == 1)
       assert(sink.writeCalled == 1)

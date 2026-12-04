@@ -30,6 +30,7 @@ import za.co.absa.pramen.core.metadata.MetadataManagerNull
 import za.co.absa.pramen.core.metastore.{Metastore, MetastoreImpl}
 import za.co.absa.pramen.core.utils.SparkUtils
 
+import java.util.UUID
 import scala.util.control.NonFatal
 
 class AppContextImpl(val appConfig: AppConfig,
@@ -61,7 +62,7 @@ class AppContextImpl(val appConfig: AppConfig,
 }
 
 object AppContextImpl {
-  def apply(conf: Config, batchId: Long)(implicit spark: SparkSession): AppContextImpl = {
+  def apply(conf: Config, pipelineId: UUID, batchId: Long)(implicit spark: SparkSession): AppContextImpl = {
 
     val allowLocalBookkepingStorage = SparkUtils.isDriverRunningOnEdgeNode(SparkUtils.getSparkMaster)
     val appConfig = AppConfig.fromConfig(conf, allowLocalBookkepingStorage)
@@ -69,7 +70,7 @@ object AppContextImpl {
     val (bookkeeper, tokenLockFactory, journal, metadataManager, bulkLoadStateManager, closable) = Bookkeeper.fromConfig(appConfig.bookkeepingConfig, appConfig.runtimeConfig, batchId)
 
     val metastore: Metastore = try {
-      val metastore0 = MetastoreImpl.fromConfig(conf, appConfig.runtimeConfig, appConfig.infoDateDefaults, bookkeeper, metadataManager, batchId)
+      val metastore0 = MetastoreImpl.fromConfig(conf, appConfig.runtimeConfig, appConfig.infoDateDefaults, bookkeeper, metadataManager, pipelineId, batchId)
       metastore0.detectFormats(conf)
     } catch {
       case NonFatal(ex) =>
@@ -109,7 +110,7 @@ object AppContextImpl {
     val metadataManager = new MetadataManagerNull(isPersistenceEnabled = false)
     val runtimeConfig = RuntimeConfig.default
 
-    val metastore: Metastore = MetastoreImpl.fromConfig(conf, runtimeConfig, infoDateConfig, bookkeeper, metadataManager, 0L)
+    val metastore: Metastore = MetastoreImpl.fromConfig(conf, runtimeConfig, infoDateConfig, bookkeeper, metadataManager, UUID.randomUUID(), 0L)
 
     val appContext = new AppContextImpl(
       appConfig,

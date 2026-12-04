@@ -25,6 +25,8 @@ import za.co.absa.pramen.core.journal.JournalNull
 import za.co.absa.pramen.core.lock.TokenLockFactoryAllow
 import za.co.absa.pramen.core.utils.ResourceUtils
 
+import java.util.UUID
+
 class AppContextSuite extends AnyWordSpec with SparkTestBase{
   "AppContextFactory" should {
     val configStr = ResourceUtils.getResourceString("/test/config/app_context.conf")
@@ -49,7 +51,7 @@ class AppContextSuite extends AnyWordSpec with SparkTestBase{
       .resolve()
 
     "be able to create app context from config" in {
-      val context = AppContextImpl.apply(conf, 0L)
+      val context = AppContextImpl.apply(conf, UUID.randomUUID(), 0L)
 
       assert(context.bookkeeper.isInstanceOf[BookkeeperNull])
       assert(context.tokenLockFactory.isInstanceOf[TokenLockFactoryAllow])

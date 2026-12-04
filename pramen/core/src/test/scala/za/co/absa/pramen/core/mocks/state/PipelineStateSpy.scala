@@ -16,11 +16,13 @@
 
 package za.co.absa.pramen.core.mocks.state
 
+import za.co.absa.pramen.api.event.PramenEvent
 import za.co.absa.pramen.api.status.{PipelineStateSnapshot, TaskResult}
 import za.co.absa.pramen.core.journal.Journal
 import za.co.absa.pramen.core.mocks.{PipelineInfoFactory, PipelineStateSnapshotFactory}
 import za.co.absa.pramen.core.state.PipelineState
 
+import java.util.UUID
 import scala.collection.mutable
 import scala.collection.mutable.ListBuffer
 
@@ -42,6 +44,7 @@ class PipelineStateSpy extends PipelineState {
   var executorType: Option[String] = None
   var numberOfRecordsIngested: Option[Long] = None
   var maxNumberOfColumns: Option[Long] = None
+  var eventListenerEventsSent = 0
 
   override def getState: PipelineStateSnapshot = {
     PipelineStateSnapshotFactory.getDummyPipelineStateSnapshot(PipelineInfoFactory.getDummyPipelineInfo(sparkApplicationId = sparkAppId),
@@ -51,6 +54,8 @@ class PipelineStateSpy extends PipelineState {
   }
 
   override def getBatchId: Long = 0L
+
+  override def getPipelineId: UUID = UUID.fromString("00000000-0000-0000-0000-000000000001")
 
   override def setShutdownHookCanRun(): Unit = synchronized {
     setShutdownHookCanRunCount += 1
@@ -116,6 +121,10 @@ class PipelineStateSpy extends PipelineState {
 
   override def addTaskCompletion(statuses: Seq[TaskResult]): Unit = synchronized {
     completedStatuses ++= statuses
+  }
+
+  override def sendPramenEvent(event: PramenEvent): Unit = synchronized {
+    eventListenerEventsSent += 1
   }
 
   override def getExitCode: Int = synchronized {

@@ -26,6 +26,7 @@ import za.co.absa.pramen.extras.notification.EcsPipelineNotificationTarget.{ECS_
 import za.co.absa.pramen.extras.utils.httpclient.SimpleHttpClient
 
 import java.time.{Instant, LocalDate}
+import java.util.UUID
 
 class EcsPipelineNotificationTargetSuite extends AnyWordSpec {
   private val conf = ConfigFactory.parseString(
@@ -62,7 +63,7 @@ class EcsPipelineNotificationTargetSuite extends AnyWordSpec {
       val task3 = TestPrototypes.taskNotification.copy(taskDef = taskDef3)
 
       notificationTarget.sendNotification(
-        PipelineInfo("Dummy", "", "DEV", RuntimeInfo(LocalDate.parse("2022-02-18")), Instant.now, None, warningFlag = false, None, PipelineStatus.Success, None, Seq.empty, "pid_123", None, None, 123L),
+        PipelineInfo("Dummy", "", "DEV", RuntimeInfo(LocalDate.parse("2022-02-18")), Instant.now, None, warningFlag = false, None, PipelineStatus.Success, None, Seq.empty, Seq.empty, UUID.fromString("00000000-0000-0000-0000-000000000001"), None, None, 123L),
         Seq(task1, task2, task3),
         CustomNotification(Seq.empty, Seq.empty)
       )

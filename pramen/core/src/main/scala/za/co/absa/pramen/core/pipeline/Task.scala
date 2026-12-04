@@ -19,9 +19,10 @@ package za.co.absa.pramen.core.pipeline
 import za.co.absa.pramen.api.status.TaskRunReason
 
 import java.time.LocalDate
+import java.util.UUID
 
 case class Task(
-                 id: String,
+                 id: UUID,
                  job: Job,
                  infoDate: LocalDate,
                  reason: TaskRunReason

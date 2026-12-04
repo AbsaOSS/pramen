@@ -29,6 +29,7 @@ import za.co.absa.pramen.core.metastore.model.MetaTable
 import za.co.absa.pramen.core.runner.splitter.ScheduleStrategy
 
 import java.time.{Instant, LocalDate}
+import java.util.UUID
 
 class TransferJob(operationDef: OperationDef,
                   metastore: Metastore,
@@ -72,30 +73,32 @@ class TransferJob(operationDef: OperationDef,
 
   override val outputsToMetastore: Boolean = false
 
-  override def preRunCheckJob(infoDate: LocalDate, runReason: TaskRunReason, jobConfig: Config, dependencyWarnings: Seq[DependencyWarning]): JobPreRunResult = {
-    ingestionJob.preRunCheckJob(infoDate, runReason, jobConfig, dependencyWarnings)
+  override def preRunCheckJob(infoDate: LocalDate, runReason: TaskRunReason, taskId: UUID, jobConfig: Config, dependencyWarnings: Seq[DependencyWarning]): JobPreRunResult = {
+    ingestionJob.preRunCheckJob(infoDate, runReason, taskId, jobConfig, dependencyWarnings)
   }
 
-  override def validate(infoDate: LocalDate, runReason: TaskRunReason, jobConfig: Config): Reason = {
-    ingestionJob.validate(infoDate, runReason, jobConfig)
+  override def validate(infoDate: LocalDate, runReason: TaskRunReason, taskId: UUID, jobConfig: Config): Reason = {
+    ingestionJob.validate(infoDate, runReason, taskId, jobConfig)
   }
 
-  override def run(infoDate: LocalDate, runReason: TaskRunReason, conf: Config): RunResult = {
-    ingestionJob.run(infoDate, runReason, conf)
+  override def run(infoDate: LocalDate, runReason: TaskRunReason, taskId: UUID, conf: Config): RunResult = {
+    ingestionJob.run(infoDate, runReason, taskId, conf)
   }
 
-  def postProcessing(df: DataFrame,
+  override def postProcessing(df: DataFrame,
                      infoDate: LocalDate,
+                     taskId: UUID,
                      conf: Config): DataFrame = {
-    ingestionJob.postProcessing(df, infoDate, conf)
+    ingestionJob.postProcessing(df, infoDate, taskId, conf)
   }
 
   override def save(df: DataFrame,
                     infoDate: LocalDate,
                     runReason: TaskRunReason,
+                    taskId: UUID,
                     conf: Config,
                     jobStarted: Instant,
                     inputRecordCount: Option[Long]): SaveResult = {
-    sinkJob.save(df, infoDate, runReason, conf, jobStarted, inputRecordCount)
+    sinkJob.save(df, infoDate, runReason, taskId, conf, jobStarted, inputRecordCount)
   }
 }

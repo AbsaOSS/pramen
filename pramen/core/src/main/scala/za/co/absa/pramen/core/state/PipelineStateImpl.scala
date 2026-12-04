@@ -21,12 +21,14 @@ import com.fasterxml.jackson.module.scala.DefaultScalaModule
 import com.typesafe.config.Config
 import org.slf4j.{Logger, LoggerFactory}
 import sun.misc.Signal
+import za.co.absa.pramen.api.event.{PramenEvent, PramenEventListener}
 import za.co.absa.pramen.api.status.RunStatus.{NoData, NotRan, Succeeded}
 import za.co.absa.pramen.api.status._
 import za.co.absa.pramen.api.{NotificationBuilder, PipelineInfo, PipelineNotificationTarget, RunMode}
 import za.co.absa.pramen.core.app.config.RuntimeConfig.{DRY_RUN, EMAIL_IF_NO_CHANGES, UNDERCOVER}
 import za.co.absa.pramen.core.app.config.{HookConfig, RuntimeConfig}
 import za.co.absa.pramen.core.config.Keys.{GOOD_THROUGHPUT_RPS, PIPELINE_DEFINITION_ID, WARN_THROUGHPUT_RPS}
+import za.co.absa.pramen.core.event.PramenEventListenerFactory
 import za.co.absa.pramen.core.exceptions.OsSignalException
 import za.co.absa.pramen.core.journal.Journal
 import za.co.absa.pramen.core.journal.model.Execution
@@ -38,6 +40,7 @@ import za.co.absa.pramen.core.pipeline.PipelineDef._
 import za.co.absa.pramen.core.utils.{ConfigUtils, JvmUtils}
 
 import java.time.Instant
+import java.util.UUID
 import scala.collection.mutable
 import scala.collection.mutable.ListBuffer
 import scala.util.control.NonFatal
@@ -50,7 +53,7 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
 
   // Config
   private val runtimeConfig = RuntimeConfig.fromConfig(conf)
-  private val pipelineId = java.util.UUID.randomUUID.toString
+  private val pipelineId = java.util.UUID.randomUUID
   private val pipelineName = conf.getString(PIPELINE_NAME_KEY)
   private val environmentName = conf.getString(ENVIRONMENT_NAME)
   private val tenant = ConfigUtils.getOptionString(conf, TENANT_KEY)
@@ -58,6 +61,7 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
   private val sendEmailIfNoNewData: Boolean = conf.getBoolean(EMAIL_IF_NO_CHANGES)
   private val hookConfig = HookConfig.fromConfig(conf)
   private var pipelineNotificationTargets: Seq[PipelineNotificationTarget] = Seq.empty
+  private var pramenEventListeners: Seq[PramenEventListener] = Seq.empty
   private val batchId = Instant.now().toEpochMilli
   private val strictFailures = ConfigUtils.getOptionBoolean(conf, NOTIFICATION_STRICT_FAILURES_KEY).getOrElse(true)
 
@@ -67,6 +71,7 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
   @volatile private var exitCode = EXIT_CODE_SUCCESS
   private val taskResults = new ListBuffer[TaskResult]
   private val pipelineNotificationFailures = new ListBuffer[PipelineNotificationFailure]
+  private val pramenEventListenerFailures = new ListBuffer[PramenEventListenerFailure]
   private val signalHandlers = new ListBuffer[PramenSignalHandler]
   private val executionAdditionalOptions: mutable.Map[String, String] = new mutable.HashMap[String, String] ++ runtimeConfig.executionOptions
   @volatile private var failureException: Option[Throwable] = None
@@ -95,7 +100,42 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
   }
 
   private[core] def initNotificationTargets(): Unit = {
+    val failedNotificationTargets = new ListBuffer[PipelineNotificationTarget]
     pipelineNotificationTargets = PipelineNotificationTargetFactory.fromConfig(conf)
+
+    pipelineNotificationTargets.foreach { t =>
+      Try {
+        t.connect()
+      }.recover {
+        case NonFatal(ex) =>
+          log.error(s"Unable to initialize the pipeline notification target: ${t.getClass.getName}", ex)
+          pipelineNotificationFailures += PipelineNotificationFailure(t.getClass.getName, ex)
+          failedNotificationTargets += t
+          setWarningFlag()
+      }
+    }
+
+    pipelineNotificationTargets = pipelineNotificationTargets.filterNot(t => failedNotificationTargets.exists(_ eq t))
+  }
+
+  private[core] def initEventListeners(): Unit = {
+    val failedEventListeners = new ListBuffer[PramenEventListener]
+    
+    pramenEventListeners = PramenEventListenerFactory.fromConfig(conf)
+
+    pramenEventListeners.foreach { l =>
+      Try {
+        l.connect()
+      }.recover {
+        case NonFatal(ex) =>
+          log.error(s"Unable to initialize the event listener: ${l.getClass.getName}", ex)
+          pramenEventListenerFailures += PramenEventListenerFailure.PramenEventConnectFailure(l.getClass.getName, ex)
+          failedEventListeners += l
+          setWarningFlag()
+      }
+    }
+
+    pramenEventListeners = pramenEventListeners.filterNot(l => failedEventListeners.exists(_ eq l))
   }
 
   override def getState: PipelineStateSnapshot = synchronized {
@@ -114,6 +154,7 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
       customShutdownHookCanRun,
       taskResults.toList,
       pipelineNotificationFailures.toList,
+      pramenEventListenerFailures.toList,
       customNotification
     )
   }
@@ -129,7 +170,7 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
     val goodRps = ConfigUtils.getOptionInt(conf, GOOD_THROUGHPUT_RPS).getOrElse(0)
     val dryRun = ConfigUtils.getOptionBoolean(conf, DRY_RUN).getOrElse(false)
     val undercover = ConfigUtils.getOptionBoolean(conf, UNDERCOVER).getOrElse(false)
-    val pipelineStatus = PipelineStateImpl.pipelineStatus(appException, taskResults.toSeq, pipelineNotificationFailures.toSeq, warningFlag, strictFailures)
+    val pipelineStatus = PipelineStateImpl.pipelineStatus(appException, taskResults.toSeq, pipelineNotificationFailures.toSeq, pramenEventListenerFailures.toSeq, warningFlag, strictFailures)
 
     val (runDateFrom, runDateTo) = runtimeConfig.bulkLoadCurrent match {
       case Some(bulkLoad) =>
@@ -162,7 +203,8 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
       sparkAppId,
       pipelineStatus,
       appException,
-      pipelineNotificationFailures.toSeq,
+      pipelineNotificationFailures.toList,
+      pramenEventListenerFailures.toList,
       pipelineId,
       tenant,
       country,
@@ -171,6 +213,8 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
   }
 
   override def getBatchId: Long = batchId
+
+  override def getPipelineId: UUID = pipelineId
 
   override def setShutdownHookCanRun(): Unit = synchronized {
     customShutdownHookCanRun = true
@@ -256,7 +300,6 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
   private[state] def alreadyFinished(): Boolean = {
     if (!isFinished) {
       isFinished = true
-      close()
       false
     } else {
       true
@@ -341,7 +384,39 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
     } catch {
       case ex: Throwable =>
         log.error(s"Unable to send a notification to the custom notification target: ${pipelineNotificationTarget.getClass.getName}", ex)
-        pipelineNotificationFailures += PipelineNotificationFailure(pipelineNotificationTarget.getClass.getName, ex)
+
+        this.synchronized {
+          pipelineNotificationFailures += PipelineNotificationFailure(pipelineNotificationTarget.getClass.getName, ex)
+        }
+    }
+  }
+
+  override def sendPramenEvent(event: PramenEvent): Unit = {
+    if (pramenEventListeners.nonEmpty) {
+      // ToDo Implement the calling of 'onEvent' in a separate thread
+      val stateSnapshot = try {
+        getState
+      } catch {
+        case NonFatal(ex) =>
+          log.error(s"Unable to get the pipeline state snapshot for the event: ${event.getClass.getName}", ex)
+          return
+      }
+
+      pramenEventListeners.foreach { listener =>
+        try {
+          listener.onEvent(
+            stateSnapshot.pipelineInfo,
+            event
+          )
+        } catch {
+          case ex: Throwable =>
+            log.error(s"A Pramen event listener has thrown an exception: ${listener.getClass.getName}", ex)
+
+            this.synchronized {
+              pramenEventListenerFailures += PramenEventListenerFailure.PramenEventTaskFailure(listener.getClass.getName, event, ex)
+            }
+        }
+      }
     }
   }
 
@@ -367,7 +442,7 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
 
     journalOpt.foreach { journal =>
       val execution = Execution(
-        pipelineId,
+        pipelineId.toString,
         pipelineInfo.pipelineDefinitionId,
         pipelineName,
         environmentName,
@@ -458,6 +533,29 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
 
   override def close(): Unit = {
     JvmUtils.safeRemoveShutdownHook(shutdownHook)
+
+    pramenEventListeners.foreach { l =>
+      try {
+        l.close()
+      } catch {
+        case NonFatal(ex) => log.error(s"Unable to close pramen event listener.", ex)
+      }
+    }
+
+    pramenEventListeners = Seq.empty
+    pramenEventListenerFailures.clear()
+
+    pipelineNotificationTargets.foreach { l =>
+      try {
+        l.close()
+      } catch {
+        case NonFatal(ex) => log.error(s"Unable to close pipeline notification target.", ex)
+      }
+    }
+
+    pipelineNotificationTargets = Seq.empty
+    pipelineNotificationFailures.clear()
+    warningFlag = false
   }
 
   private def setSignalHandler(signal: Signal, signalName: String): Unit = {
@@ -493,12 +591,17 @@ object PipelineStateImpl {
   val EXIT_CODE_JOB_FAILED = 2
   val EXIT_CODE_SIGNAL_RECEIVED = 4
 
-  def pipelineStatus(appException: Option[Throwable], taskResults: Seq[TaskResult], pipelineNotificationFailures: Seq[PipelineNotificationFailure], warningFlag: Boolean, strictFailures: Boolean): PipelineStatus = {
+  def pipelineStatus(appException: Option[Throwable],
+                     taskResults: Seq[TaskResult],
+                     pipelineNotificationFailures: Seq[PipelineNotificationFailure],
+                     eventListenerFailure: Seq[PramenEventListenerFailure],
+                     warningFlag: Boolean,
+                     strictFailures: Boolean): PipelineStatus = {
     val isCertainFailure = appException.nonEmpty
     val (someTasksSucceeded, someTasksFailed) = getSuccessFlags(appException, taskResults)
     val someCriticalTasksFailed = taskResults.exists(t => t.taskDef.isCritical && t.runStatus.isFailure) || TransientJobManager.hasCriticalLazyJobFailed
 
-    val warningState = warningFlag || hasWarnings(taskResults, pipelineNotificationFailures)
+    val warningState = warningFlag || hasWarnings(taskResults, pipelineNotificationFailures, eventListenerFailure, warningFlag)
 
     if (isCertainFailure) {
       PipelineStatus.Failure
@@ -520,7 +623,10 @@ object PipelineStateImpl {
     (someTasksSucceeded, someTasksFailed)
   }
 
-  private def hasWarnings(taskResults: Seq[TaskResult], pipelineNotificationFailures: Seq[PipelineNotificationFailure]): Boolean = {
+  private def hasWarnings(taskResults: Seq[TaskResult],
+                          pipelineNotificationFailures: Seq[PipelineNotificationFailure],
+                          eventListenerFailure: Seq[PramenEventListenerFailure],
+                          warningFlag: Boolean): Boolean = {
     taskResults.exists { task =>
       val hasTaskWarnings = task.runStatus match {
         case succeeded: Succeeded =>
@@ -539,8 +645,9 @@ object PipelineStateImpl {
       val hasSkippedWithWarnings = task.runStatus.isInstanceOf[RunStatus.Skipped] && task.runStatus.asInstanceOf[RunStatus.Skipped].isWarning
       val hasSchemaChanges = task.schemaChanges.nonEmpty
       val hasPipelineNotificationFailures = pipelineNotificationFailures.nonEmpty
+      val hasEventListenerFailures = eventListenerFailure.nonEmpty
 
-      hasDependencyWarnings || hasNotificationErrors || hasTaskWarnings || hasSkippedWithWarnings || hasSchemaChanges || hasPipelineNotificationFailures
+      warningFlag || hasDependencyWarnings || hasNotificationErrors || hasTaskWarnings || hasSkippedWithWarnings || hasSchemaChanges || hasPipelineNotificationFailures || hasEventListenerFailures
     }
   }
 }

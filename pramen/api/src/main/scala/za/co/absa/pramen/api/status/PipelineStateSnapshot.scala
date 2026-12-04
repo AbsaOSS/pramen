@@ -27,5 +27,6 @@ case class PipelineStateSnapshot(
                                   customShutdownHookCanRun: Boolean,
                                   taskResults: Seq[TaskResult],
                                   pipelineNotificationFailures: Seq[PipelineNotificationFailure],
+                                  eventListenerFailures: Seq[PramenEventListenerFailure],
                                   customNotification: CustomNotification
                                 )

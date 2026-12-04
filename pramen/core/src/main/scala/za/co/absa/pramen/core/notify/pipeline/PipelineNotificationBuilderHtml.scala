@@ -18,7 +18,9 @@ package za.co.absa.pramen.core.notify.pipeline
 
 import com.typesafe.config.Config
 import org.slf4j.LoggerFactory
+import za.co.absa.pramen.api.event.PramenEvent
 import za.co.absa.pramen.api.notification._
+import za.co.absa.pramen.api.status.PramenEventListenerFailure.{PramenEventConnectFailure, PramenEventTaskFailure}
 import za.co.absa.pramen.api.status.RunStatus._
 import za.co.absa.pramen.api.status._
 import za.co.absa.pramen.api.{DataFormat, FieldChange, RunMode, SchemaDifference}
@@ -76,6 +78,7 @@ class PipelineNotificationBuilderHtml(implicit conf: Config) extends PipelineNot
 
   val completedTasks = new ListBuffer[TaskResult]
   val pipelineNotificationFailures = new ListBuffer[PipelineNotificationFailure]
+  val eventListenerFailures = new ListBuffer[PramenEventListenerFailure]
   val customEntries = new ListBuffer[NotificationEntry]
 
   override def addRuntimeInfo(runtimeInfoIn: RuntimeInfo): Unit = {
@@ -128,6 +131,10 @@ class PipelineNotificationBuilderHtml(implicit conf: Config) extends PipelineNot
     pipelineNotificationFailures += failure
   }
 
+  override def addEventListenerFailure(failure: PramenEventListenerFailure): Unit = {
+    eventListenerFailures += failure
+  }
+
   override def addCustomEntries(entries: Seq[NotificationEntry]): Unit = customEntries ++= entries
 
   override def addSignature(signature: TextElement*): Unit = customSignature = signature
@@ -139,7 +146,7 @@ class PipelineNotificationBuilderHtml(implicit conf: Config) extends PipelineNot
 
     val dryRunStr = if (isDryRun) "(DRY RUN) " else ""
 
-    val pipelineStatus = PipelineStateImpl.pipelineStatus(appException, completedTasks.toSeq, pipelineNotificationFailures.toSeq, hasAtLeastOneWarning, strictFailures)
+    val pipelineStatus = PipelineStateImpl.pipelineStatus(appException, completedTasks.toSeq, pipelineNotificationFailures.toSeq, eventListenerFailures.toSeq, hasAtLeastOneWarning, strictFailures)
 
     pipelineStatus match {
       case PipelineStatus.Success        => s"${dryRunStr}Notification of SUCCESS for $appName at $timeCreatedStr"
@@ -175,6 +182,7 @@ class PipelineNotificationBuilderHtml(implicit conf: Config) extends PipelineNot
         }
       })
 
+    renderEventListenerFailures(builder)
     renderPipelineNotificationFailures(builder)
 
     val notificationTargetErrors = completedTasks.flatMap(_.notificationTargetErrors)
@@ -201,7 +209,7 @@ class PipelineNotificationBuilderHtml(implicit conf: Config) extends PipelineNot
       .withText(envName, Style.Bold)
       .withText(". The job has ")
 
-    val pipelineStatus = PipelineStateImpl.pipelineStatus(appException, completedTasks.toSeq, pipelineNotificationFailures.toSeq, hasAtLeastOneWarning, strictFailures)
+    val pipelineStatus = PipelineStateImpl.pipelineStatus(appException, completedTasks.toSeq, pipelineNotificationFailures.toSeq, eventListenerFailures.toSeq, hasAtLeastOneWarning, strictFailures)
 
     pipelineStatus match {
       case PipelineStatus.Success        => introParagraph.withText("succeeded", Style.Success)
@@ -338,6 +346,10 @@ class PipelineNotificationBuilderHtml(implicit conf: Config) extends PipelineNot
 
     builder.withParagraph(paragraphBuilder)
     renderException(builder, ex)
+  }
+
+  private[core] def renderExceptionBrief(ex: Throwable): String = {
+    StringUtils.escapeHTML(ex.toString)
   }
 
   private[core] def renderException(builder: MessageBuilder, ex: Throwable): MessageBuilder = {
@@ -487,6 +499,28 @@ class PipelineNotificationBuilderHtml(implicit conf: Config) extends PipelineNot
       renderException(builder, failure.ex)
     }
     builder
+  }
+
+  private[core] def renderEventListenerFailures(builder: MessageBuilderHtml): MessageBuilder = {
+    eventListenerFailures.foreach { failure =>
+      val notificationErrorsParagraph = ParagraphBuilder()
+        .withText(s"Event listener '${failure.eventListenerClass}' failed on ${renderPramenEventFailure(failure)} with error: ${renderExceptionBrief(failure.ex)}", Style.Exception)
+      builder.withParagraph(notificationErrorsParagraph)
+    }
+    builder
+  }
+
+  private[core] def renderPramenEventFailure(failure: PramenEventListenerFailure): String = {
+    failure match {
+      case PramenEventTaskFailure(_, event, _) =>
+        event match {
+          case PramenEvent.TaskStartEvent(task, _)     => s"a task start event for task '${task.taskDef.outputTable.name}' for '${task.infoDate}'"
+          case PramenEvent.TaskFinishEvent(task, _, _) =>
+            val infoDateStr = task.runInfo.map(r => s" for ${r.infoDate.toString}").getOrElse("")
+            s"a task finish event for task '${task.taskDef.outputTable.name}'$infoDateStr"
+        }
+      case _: PramenEventConnectFailure => "initialization/connection"
+    }
   }
 
   private[core] def renderNotificationTargetErrors(builder: MessageBuilderHtml, notificationTargetErrors: ListBuffer[NotificationFailure]): MessageBuilder = {

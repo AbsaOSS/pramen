@@ -69,7 +69,7 @@ object TaskCompleted {
     }
 
     TaskCompleted(
-      task.id,
+      task.id.toString,
       task.job.name,
       task.job.outputTable.name,
       task.infoDate,
@@ -86,7 +86,7 @@ object TaskCompleted {
       status,
       failureReason,
       sparkApplicationId,
-      Option(pipelineInfo.pipelineId),
+      Option(pipelineInfo.pipelineId.toString),
       Option(pipelineInfo.pipelineName),
       Option(pipelineInfo.environment),
       pipelineInfo.tenant,

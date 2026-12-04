@@ -29,6 +29,7 @@ import za.co.absa.pramen.core.utils.Emoji._
 import za.co.absa.pramen.core.utils.{Emoji, TimeUtils}
 
 import java.time.{Instant, LocalDate}
+import java.util.UUID
 import scala.util.{Failure, Success, Try}
 
 abstract class JobBase(operationDef: OperationDef,
@@ -62,12 +63,13 @@ abstract class JobBase(operationDef: OperationDef,
 
   override def trackDays: Int = outputTable.trackDays
 
-  def preRunCheckJob(infoDate: LocalDate, runReason: TaskRunReason, jobConfig: Config, dependencyWarnings: Seq[DependencyWarning]): JobPreRunResult
+  def preRunCheckJob(infoDate: LocalDate, runReason: TaskRunReason, taskId: UUID, jobConfig: Config, dependencyWarnings: Seq[DependencyWarning]): JobPreRunResult
 
   def isIncremental: Boolean = operationDef.schedule == Schedule.Incremental
 
   final override def preRunCheck(infoDate: LocalDate,
                                  runReason: TaskRunReason,
+                                 taskId: UUID,
                                  conf: Config): JobPreRunResult = {
     val validationFailures = operationDef.dependencies.flatMap(dependency => {
       checkDependency(dependency, infoDate)
@@ -101,7 +103,7 @@ abstract class JobBase(operationDef: OperationDef,
         } else {
           log.info(s"Job for table ${outputTableDef.name} at $infoDate has no validation failures.")
         }
-        preRunCheckJob(infoDate, runReason, conf, dependencyWarnings)
+        preRunCheckJob(infoDate, runReason, taskId, conf, dependencyWarnings)
       }
     }
   }

@@ -30,6 +30,7 @@ import za.co.absa.pramen.core.runner.splitter.{ScheduleStrategy, ScheduleStrateg
 import za.co.absa.pramen.core.{OperationDefFactory, TaskDefFactory}
 
 import java.time.{Instant, LocalDate}
+import java.util.UUID
 
 class JobSpy(jobName: String = "Dummy Job",
              outputTableIn: String = "table_out",
@@ -85,27 +86,28 @@ class JobSpy(jobName: String = "Dummy Job",
 
   def preRunCheck(infoDate: LocalDate,
                   runReason: TaskRunReason,
+                  taskId: UUID,
                   conf: Config): JobPreRunResult = {
     preRunCheckCount += 1
     preRunCheckFunction()
   }
 
-  override def validate(infoDate: LocalDate, runReason: TaskRunReason, conf: Config): Reason = {
+  override def validate(infoDate: LocalDate, runReason: TaskRunReason, taskId: UUID, conf: Config): Reason = {
     validateCount += 1
     validationFunction()
   }
 
-  override def run(infoDate: LocalDate, runReason: TaskRunReason, conf: Config): RunResult = {
+  override def run(infoDate: LocalDate, runReason: TaskRunReason, taskId: UUID, conf: Config): RunResult = {
     runCount += 1
     runFunction()
   }
 
-  override def postProcessing(df: DataFrame, infoDate: LocalDate, conf: Config): DataFrame = {
+  override def postProcessing(df: DataFrame, infoDate: LocalDate, taskId: UUID, conf: Config): DataFrame = {
     postProcessingCount += 1
     df
   }
 
-  override def save(df: DataFrame, infoDate: LocalDate, runReason: TaskRunReason, jobConfig: Config, jobStarted: Instant, inputRecordCount: Option[Long]): SaveResult = {
+  override def save(df: DataFrame, infoDate: LocalDate, runReason: TaskRunReason, taskId: UUID, jobConfig: Config, jobStarted: Instant, inputRecordCount: Option[Long]): SaveResult = {
     saveDf = df
     saveCount += 1
 

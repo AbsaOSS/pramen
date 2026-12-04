@@ -28,6 +28,7 @@ import za.co.absa.pramen.core.mocks.bookkeeper.SyncBookkeeperMock
 import za.co.absa.pramen.core.mocks.metastore.MetastoreSpy
 
 import java.time.{Instant, LocalDate}
+import java.util.UUID
 
 class TransformationJobSuite extends AnyWordSpec with SparkTestBase {
   import spark.implicits._
@@ -42,7 +43,7 @@ class TransformationJobSuite extends AnyWordSpec with SparkTestBase {
     "return Ready" in {
       val (job, _) = getUseCase(validateFunction = () => Reason.Ready)
 
-      val actual = job.preRunCheckJob(infoDate, runReason, conf, Nil)
+      val actual = job.preRunCheckJob(infoDate, runReason, UUID.randomUUID(), conf, Nil)
 
       assert(actual.status == JobPreRunStatus.Ready)
     }
@@ -52,7 +53,7 @@ class TransformationJobSuite extends AnyWordSpec with SparkTestBase {
     "return Ready when the underlying validation returns ready" in {
       val (job, _) = getUseCase(validateFunction = () => Reason.Ready)
 
-      val actual = job.validate(infoDate, runReason, conf)
+      val actual = job.validate(infoDate, runReason, UUID.randomUUID(), conf)
 
       assert(actual == Reason.Ready)
     }
@@ -60,7 +61,7 @@ class TransformationJobSuite extends AnyWordSpec with SparkTestBase {
     "return NotReady when the underlying validation returns not ready" in {
       val (job, _) = getUseCase(validateFunction = () => Reason.NotReady("DummyNotReady"))
 
-      val actual = job.validate(infoDate, runReason, conf)
+      val actual = job.validate(infoDate, runReason, UUID.randomUUID(), conf)
 
       assert(actual == Reason.NotReady("DummyNotReady"))
     }
@@ -68,7 +69,7 @@ class TransformationJobSuite extends AnyWordSpec with SparkTestBase {
     "return Skip when the underlying validation returns skip" in {
       val (job, _) = getUseCase(validateFunction = () => Reason.Skip("DummySkip"))
 
-      val actual = job.validate(infoDate, runReason, conf)
+      val actual = job.validate(infoDate, runReason, UUID.randomUUID(), conf)
 
       assert(actual == Reason.Skip("DummySkip"))
     }
@@ -77,7 +78,7 @@ class TransformationJobSuite extends AnyWordSpec with SparkTestBase {
       val (job, _) = getUseCase(validateFunction = () => throw new IllegalStateException("DummyMsg"))
 
       val ex = intercept[IllegalStateException] {
-        job.validate(infoDate, runReason, conf)
+        job.validate(infoDate, runReason, UUID.randomUUID(), conf)
       }
 
       assert(ex.getMessage == "DummyMsg")
@@ -88,7 +89,7 @@ class TransformationJobSuite extends AnyWordSpec with SparkTestBase {
     "invoke run() method of the transformer" in {
       val (job, _) = getUseCase(runFunction = () => exampleDf)
 
-      val actual = job.run(infoDate, runReason, conf).data
+      val actual = job.run(infoDate, runReason, UUID.randomUUID(), conf).data
 
       assert(actual.count() == 3)
     }
@@ -98,7 +99,7 @@ class TransformationJobSuite extends AnyWordSpec with SparkTestBase {
     "return the same input as given" in {
       val (job, _) = getUseCase()
 
-      val actual = job.postProcessing(null, infoDate, conf)
+      val actual = job.postProcessing(null, infoDate, UUID.randomUUID(), conf)
 
       assert(actual == null)
     }
@@ -106,7 +107,7 @@ class TransformationJobSuite extends AnyWordSpec with SparkTestBase {
     "return the same dataframe as given" in {
       val (job, _) = getUseCase()
 
-      val actual = job.postProcessing(exampleDf, infoDate, conf)
+      val actual = job.postProcessing(exampleDf, infoDate, UUID.randomUUID(), conf)
 
       assert(actual.count() == 3)
     }
@@ -116,7 +117,7 @@ class TransformationJobSuite extends AnyWordSpec with SparkTestBase {
     "invoke save() method of teh metastore" in {
       val (job, mt) = getUseCase()
 
-      job.save(exampleDf, infoDate, runReason, conf, Instant.now(), None)
+      job.save(exampleDf, infoDate, runReason, UUID.randomUUID(), conf, Instant.now(), None)
 
       assert(mt.saveTableInvocations.length == 1)
       assert(mt.saveTableInvocations.head._1 == "table1")
