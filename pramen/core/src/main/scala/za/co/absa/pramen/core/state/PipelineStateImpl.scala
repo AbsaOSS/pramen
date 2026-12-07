@@ -23,6 +23,7 @@ import com.typesafe.config.Config
 import org.slf4j.{Logger, LoggerFactory}
 import sun.misc.Signal
 import za.co.absa.pramen.api.event.{PramenEvent, PramenEventListener}
+import za.co.absa.pramen.api.notification.{NotificationEntry, Style, TextElement}
 import za.co.absa.pramen.api.status.RunStatus.{NoData, NotRan, Succeeded}
 import za.co.absa.pramen.api.status._
 import za.co.absa.pramen.api.{NotificationBuilder, PipelineInfo, PipelineNotificationTarget, RunMode}
@@ -92,7 +93,8 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
   @volatile private var maxNumberOfColumns: Option[Long] = None
 
   // Event processing
-  private val eventChannel = Channel.makeUnbounded[(PipelineStateSnapshot, PramenEvent)]
+  @volatile private var pendingEvents = 0
+  private val eventChannel = Channel.make[(PipelineStateSnapshot, PramenEvent)](MAXIMUM_EVENTS_IN_QUEUE)
   private val eventThread = new Thread(new Runnable {
     override def run(): Unit = pramenEventLoop()
   }, "peamen-event-loop")
@@ -467,6 +469,9 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
 
       try {
         eventChannel.send(stateSnapshot, event)
+        this.synchronized {
+          pendingEvents += 1
+        }
       } catch {
         case NonFatal(ex) =>
           // This should never happen. The channel is always closed after the last event.
@@ -496,6 +501,7 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
     try {
       eventChannel.foreach { case (stateSnapshot, event) =>
         val listeners = this.synchronized {
+          pendingEvents -= 1
           pramenEventListeners.toList
         }
 
@@ -650,15 +656,23 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
   }
 
   private def waitForEventListenersToFinish(): Unit = {
+    val pendingEventsLocal = pendingEvents
     eventChannel.close()
     if (pramenEventListeners.nonEmpty && eventThread.isAlive) {
-      log.info(s"Waiting for the event thread to finish processing events for ${pramenEventListeners.size} listeners...")
+      log.info(s"Waiting for the event thread to finish processing events for ${pramenEventListeners.size} listeners ($pendingEventsLocal events are pending)...")
       val start = System.nanoTime()
       eventThread.join()
       val finish = System.nanoTime()
       val durationMs = (finish - start) / 1000000L
       if (durationMs > 1000L) {
         log.warn(s"The event thread has finished processing events in ${TimeUtils.prettyPrintElapsedTimeShort(durationMs)}).")
+      }
+      if (durationMs > 60000L) {
+        val msg = s"Warning! The event thread has finished processing events in ${TimeUtils.prettyPrintElapsedTimeShort(durationMs)}) ($pendingEventsLocal events were pending)."
+        notificationBuilder.addEntries(NotificationEntry.Paragraph(Seq(
+          TextElement(msg, Style.Warning)
+        )))
+        setWarningFlag()
       }
     }
   }
@@ -741,6 +755,7 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
 }
 
 object PipelineStateImpl {
+  val MAXIMUM_EVENTS_IN_QUEUE = 10
   val NOTIFICATION_STRICT_FAILURES_KEY = "pramen.notifications.strict.failures"
   val SUPPRESS_WARNING_STARTING_WITH = "Based on outdated tables: "
 
