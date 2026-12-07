@@ -318,6 +318,12 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
 
   override def addTaskCompletion(statuses: Seq[TaskResult]): Unit = synchronized {
     ensureOpened()
+
+    if (isFinished) {
+      log.warn("Ignoring task completion because the pipeline is already finishing or finished.")
+      return
+    }
+
     taskResults ++= statuses.filter(_.runStatus != NotRan)
     if (statuses.exists(_.runStatus.isFailure)) {
       exitCode |= EXIT_CODE_JOB_FAILED
@@ -328,7 +334,7 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
     exitCode
   }
 
-  private[state] def alreadyFinished(): Boolean = {
+  private[state] def alreadyFinished(): Boolean = synchronized {
     if (!isFinished) {
       isFinished = true
       false
@@ -360,34 +366,37 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
     TokenLockRegistry.releaseAllLocks()
   }
 
-  private lazy val shutdownHook = new Thread() {
-    override def run(): Unit = {
-      val (exitedNormallyLocal, isFinishedLocal) = this.synchronized {
-        (exitedNormally, isFinished)
-      }
-
-      if (!exitedNormallyLocal && !isFinishedLocal) {
-        this.synchronized {
-          if (failureException.isEmpty && signalException.isEmpty) {
-            val nonDaemonStackTraces = JvmUtils.getStackTraces
-            val renderedStackTraces = JvmUtils.renderStackTraces(nonDaemonStackTraces)
-
-            setFailureException(OsSignalException("System.exit()", nonDaemonStackTraces))
-
-            log.error("Stack traces at the moment of the unexpected exit:\n" + renderedStackTraces)
-          }
-
-          isFinished = true
+  private lazy val shutdownHook = {
+    val self = this
+    new Thread() {
+      override def run(): Unit = {
+        val (exitedNormallyLocal, isFinishedLocal) = self.synchronized {
+          (exitedNormally, isFinished)
         }
 
-        onAppFinish()
+        if (!exitedNormallyLocal && !isFinishedLocal) {
+          self.synchronized {
+            if (failureException.isEmpty && signalException.isEmpty) {
+              val nonDaemonStackTraces = JvmUtils.getStackTraces
+              val renderedStackTraces = JvmUtils.renderStackTraces(nonDaemonStackTraces)
 
-        Try {
-          // Clean up transient metastore state if any
-          TransientTableManager.reset()
-          TransientJobManager.reset()
-        }.recover {
-          case NonFatal(ex) => log.error("Unable to clean up transient metastore tables.", ex)
+              setFailureException(OsSignalException("System.exit()", nonDaemonStackTraces))
+
+              log.error("Stack traces at the moment of the unexpected exit:\n" + renderedStackTraces)
+            }
+
+            isFinished = true
+          }
+
+          onAppFinish()
+
+          Try {
+            // Clean up transient metastore state if any
+            TransientTableManager.reset()
+            TransientJobManager.reset()
+          }.recover {
+            case NonFatal(ex) => log.error("Unable to clean up transient metastore tables.", ex)
+          }
         }
       }
     }
@@ -406,15 +415,26 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
       } catch {
         case ex: Throwable =>
           log.error(s"Unable to run the shutdown hook.", ex)
-          if (failureException.isEmpty) {
-            setFailure("running the shutdown hook", ex)
+          this.synchronized {
+            // Avoiding call to setFailure because it cal call onAppFinish which can call runCustomShutdownHook() again
+            if (failureException.isEmpty) {
+              setFailureException(ex)
+              exitCode |= EXIT_CODE_APP_FAILED
+              exitedNormally = false
+            }
           }
       }
     }
   }
 
   private[state] def sendPipelineNotifications(): Unit = {
-    pipelineNotificationTargets.foreach(notificationTarget => sendCustomNotification(notificationTarget, getState, taskResults.toSeq))
+    val (stateSnapshot, taskResultsSnapshot, targetsSnapshot) = this.synchronized {
+      (getState, taskResults.toList, pipelineNotificationTargets.toList)
+    }
+
+    targetsSnapshot.foreach { notificationTarget =>
+      sendCustomNotification(notificationTarget, stateSnapshot, taskResultsSnapshot)
+    }
   }
 
   private[state] def sendCustomNotification(pipelineNotificationTarget: PipelineNotificationTarget, pipelineStateSnapshot: PipelineStateSnapshot, taskResults: Seq[TaskResult]): Unit = {
@@ -466,30 +486,52 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
     */
   @throws[InterruptedException]
   private def pramenEventLoop(): Unit = {
-    eventChannel.foreach { case (stateSnapshot, event) =>
-      pramenEventListeners.foreach { listener =>
-        try {
-          listener.onEvent(
-            stateSnapshot,
-            event
-          )
-        } catch {
-          case ex: InterruptedException =>
-            log.error(s"The event thread has been interrupted while processing an event for listener: ${listener.getClass.getName}", ex)
-            Thread.currentThread().interrupt() // Restore the interrupted status
-            throw ex // Exit the loop and terminate the thread
-          case NonFatal(ex)             =>
-            log.error(s"A Pramen event listener has thrown an exception: ${listener.getClass.getName}", ex)
+    try {
+      eventChannel.foreach { case (stateSnapshot, event) =>
+        val listeners = this.synchronized {
+          pramenEventListeners.toList
+        }
 
-            this.synchronized {
-              pramenEventListenerFailures += PramenEventListenerFailure.PramenEventTaskFailure(listener.getClass.getName, event, ex)
-            }
+        listeners.foreach { listener =>
+          if (Thread.currentThread().isInterrupted) {
+            throw new InterruptedException("The Pramen event thread has been interrupted.")
+          }
+
+          try {
+            listener.onEvent(stateSnapshot, event)
+          } catch {
+            case ex: InterruptedException =>
+              log.warn(s"The event thread has been interrupted while processing an event for listener: ${listener.getClass.getName}", ex)
+              Thread.currentThread().interrupt()
+              throw ex
+
+            case NonFatal(ex) =>
+              log.error(s"A Pramen event listener has thrown an exception: ${listener.getClass.getName}", ex)
+
+              this.synchronized {
+                pramenEventListenerFailures += PramenEventListenerFailure.PramenEventTaskFailure(
+                  listener.getClass.getName,
+                  event,
+                  ex
+                )
+              }
+          }
         }
       }
+    } catch {
+      case ex: InterruptedException =>
+        Thread.currentThread().interrupt()
+        log.warn("The Pramen event thread has been interrupted. Stopping event processing.", ex)
+
+      case NonFatal(ex) =>
+        log.error("The Pramen event thread has stopped because of an unexpected exception.", ex)
     }
   }
 
   protected def addJournalEntry(): Unit = {
+    val taskResultsSnapshot = this.synchronized {
+      taskResults.toList
+    }
     val pipelineInfo = getPipelineInfo
     val failureReason = if (pipelineInfo.status == PipelineStatus.Success || pipelineInfo.status == PipelineStatus.Warning) {
       None
@@ -497,12 +539,12 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
       pipelineInfo.failureException match {
         case Some(ex) => Option(RunStatus.getShortExceptionDescription(ex))
         case None =>
-          val firstReason = taskResults.map(_.runStatus).find(_.isFailure).map(_.getReason.getOrElse(""))
+          val firstReason = taskResultsSnapshot.map(_.runStatus).find(_.isFailure).map(_.getReason.getOrElse(""))
           firstReason
       }
     }
 
-    val notSkippedTasks = taskResults.count { task =>
+    val notSkippedTasks = taskResultsSnapshot.count { task =>
       task.runStatus match {
         case _: RunStatus.Succeeded | _: RunStatus.Failed => true
         case _                                            => false
@@ -617,32 +659,50 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
   }
 
   override def close(): Unit = {
-    if (!isClosed) {
-      JvmUtils.safeRemoveShutdownHook(shutdownHook)
+    val listenersToClose: Seq[PramenEventListener] = this.synchronized {
+      if (isClosed) {
+        Seq.empty
+      } else {
+        JvmUtils.safeRemoveShutdownHook(shutdownHook)
 
-      pramenEventListeners.foreach { l =>
-        try {
-          l.close()
-        } catch {
-          case NonFatal(ex) => log.error(s"Unable to close pramen event listener.", ex)
-        }
+        val listeners =
+          if (!eventThread.isAlive) {
+            val listeners = pramenEventListeners
+            pramenEventListeners = Seq.empty
+            pramenEventListenerFailures.clear()
+            listeners
+          } else {
+            Seq.empty
+          }
+
+        warningFlag = false
+        isClosed = true
+
+        listeners
       }
+    }
 
-      pramenEventListeners = Seq.empty
-      pramenEventListenerFailures.clear()
-
-      pipelineNotificationTargets.foreach { l =>
-        try {
-          l.close()
-        } catch {
-          case NonFatal(ex) => log.error(s"Unable to close pipeline notification target.", ex)
-        }
+    listenersToClose.foreach { l =>
+      try {
+        l.close()
+      } catch {
+        case NonFatal(ex) => log.error(s"Unable to close pramen event listener.", ex)
       }
+    }
 
+    val targetsToClose = this.synchronized {
+      val targets = pipelineNotificationTargets
       pipelineNotificationTargets = Seq.empty
       pipelineNotificationFailures.clear()
-      warningFlag = false
-      isClosed = true
+      targets
+    }
+
+    targetsToClose.foreach { l =>
+      try {
+        l.close()
+      } catch {
+        case NonFatal(ex) => log.error(s"Unable to close pipeline notification target.", ex)
+      }
     }
   }
 
