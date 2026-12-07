@@ -238,24 +238,36 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
     customShutdownHookCanRun = true
   }
 
-  override def setSuccess(): Unit = synchronized {
-    if (!alreadyFinished()) {
-      exitedNormally = true
-      onAppFinish()
+  override def setSuccess(): Unit = {
+    var runOnFinish = false
+    this.synchronized {
+      if (!alreadyFinished()) {
+        exitedNormally = true
+        runOnFinish = true
+      }
     }
+    if (runOnFinish)
+      onAppFinish()
   }
 
   override def setWarningFlag(): Unit = synchronized {
     warningFlag = true
   }
 
-  override def setFailure(stage: String, exception: Throwable): Unit = synchronized {
-    if (!alreadyFinished()) {
-      setFailureException(exception)
-      exitCode |= EXIT_CODE_APP_FAILED
-      exitedNormally = false
-      onAppFinish()
+  override def setFailure(stage: String, exception: Throwable): Unit = {
+    var runOnFinish = false
+
+    this.synchronized {
+      if (!alreadyFinished()) {
+        setFailureException(exception)
+        exitCode |= EXIT_CODE_APP_FAILED
+        exitedNormally = false
+        runOnFinish = true
+      }
     }
+
+    if (runOnFinish)
+      onAppFinish()
   }
 
   override def setSparkAppId(sparkAppId: String): Unit = synchronized {
@@ -325,14 +337,17 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
     }
   }
 
+  /* This method should be called from the main thread without holding the monitor for PipelineStateImpl. */
   private[state] def onAppFinish(): Unit = {
     ensureOpened()
-    if (!exitedNormally && failureException.isEmpty && signalException.isDefined) {
-      failureException = signalException
-      exitCode |= EXIT_CODE_SIGNAL_RECEIVED
+    this.synchronized {
+      if (!exitedNormally && failureException.isEmpty && signalException.isDefined) {
+        failureException = signalException
+        exitCode |= EXIT_CODE_SIGNAL_RECEIVED
+      }
+      finishedInstant = Option(Instant.now())
     }
 
-    finishedInstant = Option(Instant.now())
     waitForEventListenersToFinish()
     sendPipelineNotifications()
     runCustomShutdownHook()
@@ -347,19 +362,26 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
 
   private lazy val shutdownHook = new Thread() {
     override def run(): Unit = {
-      if (!exitedNormally && !isFinished) {
-        if (failureException.isEmpty && signalException.isEmpty) {
-          val nonDaemonStackTraces = JvmUtils.getStackTraces
-          val renderedStackTraces = JvmUtils.renderStackTraces(nonDaemonStackTraces)
+      val (exitedNormallyLocal, isFinishedLocal) = this.synchronized {
+        (exitedNormally, isFinished)
+      }
 
-          setFailureException(OsSignalException("System.exit()", nonDaemonStackTraces))
+      if (!exitedNormallyLocal && !isFinishedLocal) {
+        this.synchronized {
+          if (failureException.isEmpty && signalException.isEmpty) {
+            val nonDaemonStackTraces = JvmUtils.getStackTraces
+            val renderedStackTraces = JvmUtils.renderStackTraces(nonDaemonStackTraces)
 
-          log.error("Stack traces at the moment of the unexpected exit:\n" + renderedStackTraces)
+            setFailureException(OsSignalException("System.exit()", nonDaemonStackTraces))
+
+            log.error("Stack traces at the moment of the unexpected exit:\n" + renderedStackTraces)
+          }
+
+          isFinished = true
         }
 
-        isFinished = true
-
         onAppFinish()
+
         Try {
           // Clean up transient metastore state if any
           TransientTableManager.reset()
@@ -540,7 +562,7 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
     }
   }
 
-  protected def sendNotificationEmail(): Unit = {
+  protected def sendNotificationEmail(): Unit = synchronized {
     failureException.foreach(ex => log.error(s"The job has FAILED.", ex))
 
     try {
@@ -573,7 +595,7 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
     }
   }
 
-  private def removeSignalHandlers(): Unit = {
+  private def removeSignalHandlers(): Unit = synchronized {
     signalHandlers.foreach(handler => handler.unhandle())
     signalHandlers.clear()
   }
@@ -624,7 +646,7 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
     }
   }
 
-  private def ensureOpened(): Unit = {
+  private def ensureOpened(): Unit = synchronized {
     if (isClosed)
       throw new IllegalStateException("Pipeline State has been closed and cannot be used anymore.")
   }
