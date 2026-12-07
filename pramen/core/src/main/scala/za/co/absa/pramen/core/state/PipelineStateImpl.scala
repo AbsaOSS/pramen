@@ -38,7 +38,7 @@ import za.co.absa.pramen.core.metastore.peristence.{TransientJobManager, Transie
 import za.co.absa.pramen.core.notify.PipelineNotificationTargetFactory
 import za.co.absa.pramen.core.notify.pipeline.{PipelineNotification, PipelineNotificationEmail}
 import za.co.absa.pramen.core.pipeline.PipelineDef._
-import za.co.absa.pramen.core.utils.{ConfigUtils, JvmUtils}
+import za.co.absa.pramen.core.utils.{ConfigUtils, JvmUtils, TimeUtils}
 
 import java.time.Instant
 import java.util.UUID
@@ -465,7 +465,14 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
           return
       }
 
-      eventChannel.send(stateSnapshot, event)
+      try {
+        eventChannel.send(stateSnapshot, event)
+      } catch {
+        case NonFatal(ex) =>
+          // This should never happen. The channel is always closed after the last event.
+          // But this is a concurrent system, it is better to be explicitly safe than sorry.
+          log.error(s"Unable to queue the event: ${event.getClass.getName}", ex)
+      }
     }
   }
 
@@ -646,14 +653,12 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
     eventChannel.close()
     if (pramenEventListeners.nonEmpty && eventThread.isAlive) {
       log.info(s"Waiting for the event thread to finish processing events for ${pramenEventListeners.size} listeners...")
-      eventThread.join(EVENT_PROCESSOR_GRACE_WAIT_SECONDS * 1000)
-      if (eventThread.isAlive) {
-        log.warn(s"The event thread is still alive after waiting for $EVENT_PROCESSOR_GRACE_WAIT_SECONDS seconds. Interrupting the thread...")
-        eventThread.interrupt()
-        eventThread.join(EVENT_PROCESSOR_ADDITIONAL_WAIT_SECONDS * 1000)
-        if (eventThread.isAlive) {
-          log.error("The event thead is still alive. Finishing the job anyway")
-        }
+      val start = System.nanoTime()
+      eventThread.join()
+      val finish = System.nanoTime()
+      val durationMs = (finish - start) / 1000000L
+      if (durationMs > 1000L) {
+        log.warn(s"The event thread has finished processing events in ${TimeUtils.prettyPrintElapsedTimeShort(durationMs)}).")
       }
     }
   }
@@ -738,8 +743,6 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
 object PipelineStateImpl {
   val NOTIFICATION_STRICT_FAILURES_KEY = "pramen.notifications.strict.failures"
   val SUPPRESS_WARNING_STARTING_WITH = "Based on outdated tables: "
-  val EVENT_PROCESSOR_GRACE_WAIT_SECONDS = 60
-  val EVENT_PROCESSOR_ADDITIONAL_WAIT_SECONDS = 120
 
   val EXIT_CODE_SUCCESS = 0
   val EXIT_CODE_APP_FAILED = 1
