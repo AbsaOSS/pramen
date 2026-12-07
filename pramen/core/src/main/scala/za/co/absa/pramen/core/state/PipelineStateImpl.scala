@@ -368,37 +368,34 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
     TokenLockRegistry.releaseAllLocks()
   }
 
-  private lazy val shutdownHook = {
-    val self = this
-    new Thread() {
-      override def run(): Unit = {
-        val (exitedNormallyLocal, isFinishedLocal) = self.synchronized {
-          (exitedNormally, isFinished)
+  private lazy val shutdownHook = new Thread() {
+    override def run(): Unit = {
+      val (exitedNormallyLocal, isFinishedLocal) = PipelineStateImpl.this.synchronized {
+        (exitedNormally, isFinished)
+      }
+
+      if (!exitedNormallyLocal && !isFinishedLocal) {
+        PipelineStateImpl.this.synchronized {
+          if (failureException.isEmpty && signalException.isEmpty) {
+            val nonDaemonStackTraces = JvmUtils.getStackTraces
+            val renderedStackTraces = JvmUtils.renderStackTraces(nonDaemonStackTraces)
+
+            setFailureException(OsSignalException("System.exit()", nonDaemonStackTraces))
+
+            log.error("Stack traces at the moment of the unexpected exit:\n" + renderedStackTraces)
+          }
+
+          isFinished = true
         }
 
-        if (!exitedNormallyLocal && !isFinishedLocal) {
-          self.synchronized {
-            if (failureException.isEmpty && signalException.isEmpty) {
-              val nonDaemonStackTraces = JvmUtils.getStackTraces
-              val renderedStackTraces = JvmUtils.renderStackTraces(nonDaemonStackTraces)
+        onAppFinish()
 
-              setFailureException(OsSignalException("System.exit()", nonDaemonStackTraces))
-
-              log.error("Stack traces at the moment of the unexpected exit:\n" + renderedStackTraces)
-            }
-
-            isFinished = true
-          }
-
-          onAppFinish()
-
-          Try {
-            // Clean up transient metastore state if any
-            TransientTableManager.reset()
-            TransientJobManager.reset()
-          }.recover {
-            case NonFatal(ex) => log.error("Unable to clean up transient metastore tables.", ex)
-          }
+        Try {
+          // Clean up transient metastore state if any
+          TransientTableManager.reset()
+          TransientJobManager.reset()
+        }.recover {
+          case NonFatal(ex) => log.error("Unable to clean up transient metastore tables.", ex)
         }
       }
     }
@@ -474,9 +471,7 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
         }
       } catch {
         case NonFatal(ex) =>
-          // This should never happen. The channel is always closed after the last event.
-          // But this is a concurrent system, it is better to be explicitly safe than sorry.
-          log.error(s"Unable to queue the event: ${event.getClass.getName}", ex)
+          log.warn(s"Received an event ${event.getClass.getName}, but not processing because the event system had an issue and stopped processing events.", ex)
       }
     }
   }
@@ -535,9 +530,10 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
       case ex: InterruptedException =>
         Thread.currentThread().interrupt()
         log.warn("The Pramen event thread has been interrupted. Stopping event processing.", ex)
-
       case NonFatal(ex) =>
         log.error("The Pramen event thread has stopped because of an unexpected exception.", ex)
+    } finally {
+      eventChannel.close()      
     }
   }
 
@@ -664,13 +660,13 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
       try {
         eventThread.join()
       } catch {
-        case NonFatal(ex) =>
+        case ex: Throwable =>
           log.warn(s"The event thread has been interrupted while waiting for it to finish processing events.", ex)
       }
       val finish = System.nanoTime()
       val durationMs = (finish - start) / 1000000L
       if (durationMs > 1000L) {
-        log.warn(s"The event thread has finished processing events in ${TimeUtils.prettyPrintElapsedTimeShort(durationMs)}).")
+        log.warn(s"The event thread has finished processing events in ${TimeUtils.prettyPrintElapsedTimeShort(durationMs)}.")
       }
       if (durationMs > 60000L) {
         val msg = s"Warning! The event thread has finished processing events in ${TimeUtils.prettyPrintElapsedTimeShort(durationMs)}) ($pendingEventsLocal events were pending)."
@@ -683,10 +679,18 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
   }
 
   override def close(): Unit = {
+    if (!isFinished) {
+      log.error(
+        "PipelineState.close() is called before finalizing the job. It is ignored.",
+        new IllegalStateException("Stack trace of the premature PipelineState.close() call.")
+      )
+      return
+    }
     val listenersToClose: Seq[PramenEventListener] = this.synchronized {
       if (isClosed) {
         Seq.empty
       } else {
+        eventChannel.close() // Make sure all event listeners finish work no matter the circumstances. Double close is okay for channels
         JvmUtils.safeRemoveShutdownHook(shutdownHook)
 
         val listeners =
