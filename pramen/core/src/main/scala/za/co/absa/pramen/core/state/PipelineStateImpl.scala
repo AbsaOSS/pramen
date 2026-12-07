@@ -149,6 +149,7 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
     pramenEventListeners = pramenEventListeners.filterNot(l => failedEventListeners.exists(_ eq l))
 
     if (pramenEventListeners.nonEmpty) {
+      eventThread.setDaemon(true) // Make sure event thread does not block application finish
       eventThread.start()
     }
   }
@@ -334,13 +335,14 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
     finishedInstant = Option(Instant.now())
     sendPipelineNotifications()
     runCustomShutdownHook()
-    removeSignalHandlers()
     Try(addJournalEntry()).recover {
       case NonFatal(ex) =>
         log.error("Unable to write pipeline execution journal entry.", ex)
     }
+    removeSignalHandlers()
     sendNotificationEmail()
     TokenLockRegistry.releaseAllLocks()
+    waitForEventListenersToFinish()
   }
 
   private lazy val shutdownHook = new Thread() {
@@ -576,21 +578,25 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
     signalHandlers.clear()
   }
 
-  override def close(): Unit = {
-    if (!isClosed) {
-      eventChannel.close()
-      JvmUtils.safeRemoveShutdownHook(shutdownHook)
-
-      // Waiting for event listeners to finish the job
+  private def waitForEventListenersToFinish(): Unit = {
+    eventChannel.close()
+    if (eventThread.isAlive) {
+      log.info(s"Waiting for the event thread to finish processing events for ${pramenEventListeners.size} listeners...")
+      eventThread.join(EVENT_PROCESSOR_GRACE_WAIT_SECONDS * 1000)
       if (eventThread.isAlive) {
-        log.info(s"Waiting for the event thread to finish processing events for ${pramenEventListeners.size} listeners...")
-        eventThread.join(EVENT_PROCESSOR_GRACE_WAIT_SECONDS * 1000)
+        log.warn(s"The event thread is still alive after waiting for $EVENT_PROCESSOR_GRACE_WAIT_SECONDS seconds. Interrupting the thread...")
+        eventThread.interrupt()
+        eventThread.join(EVENT_PROCESSOR_ADDITIONAL_WAIT_SECONDS * 1000)
         if (eventThread.isAlive) {
-          log.warn(s"The event thread is still alive after waiting for ${EVENT_PROCESSOR_GRACE_WAIT_SECONDS} seconds. Interrupting the thread...")
-          eventThread.interrupt()
-          eventThread.join(EVENT_PROCESSOR_GRACE_WAIT_SECONDS * 1000)
+          log.error("The event thead is still alive. Finishing the job anyway")
         }
       }
+    }
+  }
+
+  override def close(): Unit = {
+    if (!isClosed) {
+      JvmUtils.safeRemoveShutdownHook(shutdownHook)
 
       pramenEventListeners.foreach { l =>
         try {
@@ -651,6 +657,7 @@ object PipelineStateImpl {
   val NOTIFICATION_STRICT_FAILURES_KEY = "pramen.notifications.strict.failures"
   val SUPPRESS_WARNING_STARTING_WITH = "Based on outdated tables: "
   val EVENT_PROCESSOR_GRACE_WAIT_SECONDS = 60
+  val EVENT_PROCESSOR_ADDITIONAL_WAIT_SECONDS = 120
 
   val EXIT_CODE_SUCCESS = 0
   val EXIT_CODE_APP_FAILED = 1
