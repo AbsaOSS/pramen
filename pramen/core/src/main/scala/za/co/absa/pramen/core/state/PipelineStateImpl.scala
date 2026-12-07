@@ -333,6 +333,7 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
     }
 
     finishedInstant = Option(Instant.now())
+    waitForEventListenersToFinish()
     sendPipelineNotifications()
     runCustomShutdownHook()
     Try(addJournalEntry()).recover {
@@ -342,7 +343,6 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
     removeSignalHandlers()
     sendNotificationEmail()
     TokenLockRegistry.releaseAllLocks()
-    waitForEventListenersToFinish()
   }
 
   private lazy val shutdownHook = new Thread() {
@@ -580,7 +580,7 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
 
   private def waitForEventListenersToFinish(): Unit = {
     eventChannel.close()
-    if (eventThread.isAlive) {
+    if (pramenEventListeners.nonEmpty && eventThread.isAlive) {
       log.info(s"Waiting for the event thread to finish processing events for ${pramenEventListeners.size} listeners...")
       eventThread.join(EVENT_PROCESSOR_GRACE_WAIT_SECONDS * 1000)
       if (eventThread.isAlive) {
