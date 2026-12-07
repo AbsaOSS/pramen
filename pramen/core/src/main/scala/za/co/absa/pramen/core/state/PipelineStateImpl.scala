@@ -661,7 +661,12 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
     if (pramenEventListeners.nonEmpty && eventThread.isAlive) {
       log.info(s"Waiting for the event thread to finish processing events for ${pramenEventListeners.size} listeners ($pendingEventsLocal events are pending)...")
       val start = System.nanoTime()
-      eventThread.join()
+      try {
+        eventThread.join()
+      } catch {
+        case NonFatal(ex) =>
+          log.warn(s"The event thread has been interrupted while waiting for it to finish processing events.", ex)
+      }
       val finish = System.nanoTime()
       val durationMs = (finish - start) / 1000000L
       if (durationMs > 1000L) {
