@@ -18,6 +18,7 @@ package za.co.absa.pramen.core.state
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.scala.DefaultScalaModule
+import com.github.yruslan.channel.Channel
 import com.typesafe.config.Config
 import org.slf4j.{Logger, LoggerFactory}
 import sun.misc.Signal
@@ -90,6 +91,12 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
   @volatile private var numberOfRecordsIngested: Option[Long] = None
   @volatile private var maxNumberOfColumns: Option[Long] = None
 
+  // Event processing
+  private val eventChannel = Channel.makeUnbounded[(PipelineStateSnapshot, PramenEvent)]
+  private val eventThread = new Thread(new Runnable {
+    override def run(): Unit = pramenEventLoop()
+  }, "peamen-event-loop")
+
   init()
 
   private def init(): Unit = {
@@ -140,6 +147,10 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
     }
 
     pramenEventListeners = pramenEventListeners.filterNot(l => failedEventListeners.exists(_ eq l))
+
+    if (pramenEventListeners.nonEmpty) {
+      eventThread.start()
+    }
   }
 
   override def getState: PipelineStateSnapshot = synchronized {
@@ -400,8 +411,8 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
   }
 
   override def sendPramenEvent(event: PramenEvent): Unit = {
+    ensureOpened()
     if (pramenEventListeners.nonEmpty) {
-      // ToDo Implement the calling of 'onEvent' in a separate thread
       val stateSnapshot = try {
         getState
       } catch {
@@ -410,14 +421,40 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
           return
       }
 
+      eventChannel.send(stateSnapshot, event)
+    }
+  }
+
+  /**
+    * Runs the event processing loop that dispatches Pramen events to all registered event listeners.
+    *
+    * This method is intended to be executed on a dedicated event thread. It consumes pairs of pipeline
+    * state snapshots and events from the event channel, blocking while waiting for new events, and passes
+    * each pair to every registered Pramen event listener in turn.
+    *
+    * Non-fatal exceptions thrown by an individual listener are logged and recorded as event listener
+    * failures, so a failing listener does not stop other listeners from receiving the event or stop
+    * later events from being processed. Failures are recorded in a synchronized block so they can be
+    * safely accessed from other threads.
+    *
+    * The loop runs until the event channel is closed and drained. If the event thread is interrupted,
+    * the interruption is logged and the loop exits.
+    */
+  @throws[InterruptedException]
+  private def pramenEventLoop(): Unit = {
+    eventChannel.foreach { case (stateSnapshot, event) =>
       pramenEventListeners.foreach { listener =>
         try {
           listener.onEvent(
-            stateSnapshot.pipelineInfo,
+            stateSnapshot,
             event
           )
         } catch {
-          case ex: Throwable =>
+          case ex: InterruptedException =>
+            log.error(s"The event thread has been interrupted while processing an event for listener: ${listener.getClass.getName}", ex)
+            Thread.currentThread().interrupt() // Restore the interrupted status
+            throw ex // Exit the loop and terminate the thread
+          case NonFatal(ex)             =>
             log.error(s"A Pramen event listener has thrown an exception: ${listener.getClass.getName}", ex)
 
             this.synchronized {
@@ -541,7 +578,19 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
 
   override def close(): Unit = {
     if (!isClosed) {
+      eventChannel.close()
       JvmUtils.safeRemoveShutdownHook(shutdownHook)
+
+      // Waiting for event listeners to finish the job
+      if (eventThread.isAlive) {
+        log.info(s"Waiting for the event thread to finish processing events for ${pramenEventListeners.size} listeners...")
+        eventThread.join(EVENT_PROCESSOR_GRACE_WAIT_SECONDS * 1000)
+        if (eventThread.isAlive) {
+          log.warn(s"The event thread is still alive after waiting for ${EVENT_PROCESSOR_GRACE_WAIT_SECONDS} seconds. Interrupting the thread...")
+          eventThread.interrupt()
+          eventThread.join(EVENT_PROCESSOR_GRACE_WAIT_SECONDS * 1000)
+        }
+      }
 
       pramenEventListeners.foreach { l =>
         try {
@@ -601,6 +650,7 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
 object PipelineStateImpl {
   val NOTIFICATION_STRICT_FAILURES_KEY = "pramen.notifications.strict.failures"
   val SUPPRESS_WARNING_STARTING_WITH = "Based on outdated tables: "
+  val EVENT_PROCESSOR_GRACE_WAIT_SECONDS = 60
 
   val EXIT_CODE_SUCCESS = 0
   val EXIT_CODE_APP_FAILED = 1

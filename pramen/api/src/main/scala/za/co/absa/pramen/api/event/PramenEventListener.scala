@@ -16,8 +16,9 @@
 
 package za.co.absa.pramen.api.event
 
-import za.co.absa.pramen.api.{ExternalChannel, PipelineInfo}
+import za.co.absa.pramen.api.ExternalChannel
+import za.co.absa.pramen.api.status.PipelineStateSnapshot
 
 trait PramenEventListener extends ExternalChannel {
-  def onEvent(pipelineInfo: PipelineInfo, event: PramenEvent): Unit
+  def onEvent(state: PipelineStateSnapshot, event: PramenEvent): Unit
 }
