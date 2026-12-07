@@ -68,6 +68,7 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
   // State
   private val startedInstant = Instant.now
   private var finishedInstant: Option[Instant] = None
+  @volatile private var isClosed = false
   @volatile private var exitCode = EXIT_CODE_SUCCESS
   private val taskResults = new ListBuffer[TaskResult]
   private val pipelineNotificationFailures = new ListBuffer[PipelineNotificationFailure]
@@ -92,6 +93,7 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
   init()
 
   private def init(): Unit = {
+    ensureOpened()
     Runtime.getRuntime.addShutdownHook(shutdownHook)
 
     setSignalHandler(new Signal("INT"), "SIGINT (Ctrl + C)")
@@ -100,6 +102,7 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
   }
 
   private[core] def initNotificationTargets(): Unit = {
+    ensureOpened()
     val failedNotificationTargets = new ListBuffer[PipelineNotificationTarget]
     pipelineNotificationTargets = PipelineNotificationTargetFactory.fromConfig(conf)
 
@@ -119,6 +122,7 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
   }
 
   private[core] def initEventListeners(): Unit = {
+    ensureOpened()
     val failedEventListeners = new ListBuffer[PramenEventListener]
     
     pramenEventListeners = PramenEventListenerFactory.fromConfig(conf)
@@ -139,6 +143,7 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
   }
 
   override def getState: PipelineStateSnapshot = synchronized {
+    ensureOpened()
     val notificationBuilderImpl = notificationBuilder.asInstanceOf[NotificationBuilderImpl]
     val customNotification = CustomNotification (
       notificationBuilderImpl.entries,
@@ -160,6 +165,7 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
   }
 
   def getPipelineInfo: PipelineInfo = synchronized {
+    ensureOpened()
     val appException = if (!exitedNormally && failureException.isEmpty && signalException.isDefined) {
       signalException
     } else
@@ -287,6 +293,7 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
   }
 
   override def addTaskCompletion(statuses: Seq[TaskResult]): Unit = synchronized {
+    ensureOpened()
     taskResults ++= statuses.filter(_.runStatus != NotRan)
     if (statuses.exists(_.runStatus.isFailure)) {
       exitCode |= EXIT_CODE_JOB_FAILED
@@ -307,6 +314,7 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
   }
 
   private[state] def onAppFinish(): Unit = {
+    ensureOpened()
     if (!exitedNormally && failureException.isEmpty && signalException.isDefined) {
       failureException = signalException
       exitCode |= EXIT_CODE_SIGNAL_RECEIVED
@@ -532,30 +540,38 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
   }
 
   override def close(): Unit = {
-    JvmUtils.safeRemoveShutdownHook(shutdownHook)
+    if (!isClosed) {
+      JvmUtils.safeRemoveShutdownHook(shutdownHook)
 
-    pramenEventListeners.foreach { l =>
-      try {
-        l.close()
-      } catch {
-        case NonFatal(ex) => log.error(s"Unable to close pramen event listener.", ex)
+      pramenEventListeners.foreach { l =>
+        try {
+          l.close()
+        } catch {
+          case NonFatal(ex) => log.error(s"Unable to close pramen event listener.", ex)
+        }
       }
-    }
 
-    pramenEventListeners = Seq.empty
-    pramenEventListenerFailures.clear()
+      pramenEventListeners = Seq.empty
+      pramenEventListenerFailures.clear()
 
-    pipelineNotificationTargets.foreach { l =>
-      try {
-        l.close()
-      } catch {
-        case NonFatal(ex) => log.error(s"Unable to close pipeline notification target.", ex)
+      pipelineNotificationTargets.foreach { l =>
+        try {
+          l.close()
+        } catch {
+          case NonFatal(ex) => log.error(s"Unable to close pipeline notification target.", ex)
+        }
       }
-    }
 
-    pipelineNotificationTargets = Seq.empty
-    pipelineNotificationFailures.clear()
-    warningFlag = false
+      pipelineNotificationTargets = Seq.empty
+      pipelineNotificationFailures.clear()
+      warningFlag = false
+      isClosed = true
+    }
+  }
+
+  private def ensureOpened(): Unit = {
+    if (isClosed)
+      throw new IllegalStateException("Pipeline State has been closed and cannot be used anymore.")
   }
 
   private def setSignalHandler(signal: Signal, signalName: String): Unit = {
