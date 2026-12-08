@@ -157,7 +157,6 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
   }
 
   override def getState: PipelineStateSnapshot = synchronized {
-    ensureOpened()
     val notificationBuilderImpl = notificationBuilder.asInstanceOf[NotificationBuilderImpl]
     val customNotification = CustomNotification (
       notificationBuilderImpl.entries,
@@ -179,7 +178,6 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
   }
 
   def getPipelineInfo: PipelineInfo = synchronized {
-    ensureOpened()
     val appException = if (!exitedNormally && failureException.isEmpty && signalException.isDefined) {
       signalException
     } else
@@ -686,6 +684,9 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
       )
       return
     }
+
+    // At this point is is guaranteed that no pending events are in `eventChannel` queue.
+    // So we can close the channel and clean up the list of event listeners.
     val listenersToClose: Seq[PramenEventListener] = this.synchronized {
       if (isClosed) {
         Seq.empty
@@ -697,13 +698,11 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
           if (!eventThread.isAlive) {
             val listeners = pramenEventListeners
             pramenEventListeners = Seq.empty
-            pramenEventListenerFailures.clear()
             listeners
           } else {
             Seq.empty
           }
 
-        warningFlag = false
         isClosed = true
 
         listeners
@@ -721,7 +720,6 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
     val targetsToClose = this.synchronized {
       val targets = pipelineNotificationTargets
       pipelineNotificationTargets = Seq.empty
-      pipelineNotificationFailures.clear()
       targets
     }
 
