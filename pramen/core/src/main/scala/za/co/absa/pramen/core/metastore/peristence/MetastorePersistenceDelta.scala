@@ -18,7 +18,7 @@ package za.co.absa.pramen.core.metastore.peristence
 
 import org.apache.hadoop.fs.Path
 import org.apache.spark.sql.functions._
-import org.apache.spark.sql.types.{DataType, DateType, IntegerType, MetadataBuilder, StringType}
+import org.apache.spark.sql.types._
 import org.apache.spark.sql.{Column, DataFrame, SaveMode, SparkSession}
 import org.slf4j.LoggerFactory
 import za.co.absa.pramen.api.{PartitionInfo, PartitionScheme, Query}
@@ -40,6 +40,7 @@ class MetastorePersistenceDelta(query: Query,
                                 batchId: Long,
                                 partitionInfo: PartitionInfo,
                                 partitionScheme: PartitionScheme,
+                                additionalPartitions: String,
                                 saveModeOpt: Option[SaveMode],
                                 readOptions: Map[String, String],
                                 writeOptions: Map[String, String]
@@ -87,7 +88,7 @@ class MetastorePersistenceDelta(query: Query,
       log.debug(s"Info date: $infoDateStr")
     }
 
-    val (dfPartitioned, partitionColumns) = partitionScheme match {
+    val (dfPartitioned0, partitionColumns0) = partitionScheme match {
       case PartitionScheme.PartitionByDay | PartitionScheme.Overwrite =>
         (dfRepartitioned.withColumn(infoDateColumn, lit(infoDateStr).cast(DateType)), Seq(infoDateColumn))
       case PartitionScheme.PartitionByMonth(monthColumn, yearColumn) =>
@@ -112,6 +113,10 @@ class MetastorePersistenceDelta(query: Query,
         (dfNew, Seq.empty)
     }
 
+    val additionalPartitionColumns = MetastorePersistence.getPartitionColumns(additionalPartitions)
+    val partitionColumns = if (additionalPartitionColumns.isEmpty) partitionColumns0 else partitionColumns0 ++ additionalPartitionColumns
+    val dfPartitioned = MetastorePersistence.addAdditionalPartitionColumns(dfPartitioned0, additionalPartitions)
+
     val writer1 = dfPartitioned
       .write
       .format("delta")
@@ -126,7 +131,8 @@ class MetastorePersistenceDelta(query: Query,
     }
 
     val writerFinal = if (saveMode == SaveMode.Overwrite && partitionScheme != PartitionScheme.Overwrite) {
-      writer2.option("replaceWhere", s"$infoDateColumn='$infoDateStr'")
+      val and = getWhereConditionForOverwrite(additionalPartitions)
+      writer2.option("replaceWhere", s"$infoDateColumn='$infoDateStr'$and")
     } else {
       writer2
     }
@@ -245,5 +251,25 @@ object MetastorePersistenceDelta {
 
     df.drop(generatedColumn)
       .withColumn(generatedColumn, expr(expression).cast(dataType).as(generatedColumn, metadata))
+  }
+
+  private[core] def getWhereConditionForOverwrite(additionalPartitions: String): String = {
+    if (additionalPartitions.nonEmpty) {
+      additionalPartitions.split('/').filter(_.nonEmpty).map{ expr =>
+        val tokens = expr.split('=')
+        if (tokens.length != 2) {
+          throw new IllegalArgumentException(s"Invalid partition path syntax: '$expr' in additional_partitions='$additionalPartitions'")
+        }
+        val (col, value) = (tokens(0), tokens(1))
+        val isNumeric = value.nonEmpty && value.forall(c => c >= '0' && c <= '9')
+        if (isNumeric) {
+          s"$col = $value"
+        } else {
+          s"$col = '$value'"
+        }
+      }.mkString(" AND ", " AND ", "")
+    } else {
+      ""
+    }
   }
 }

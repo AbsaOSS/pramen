@@ -111,7 +111,7 @@ class BookkeeperDeltaPath(bookkeepingPath: String, batchId: Long)(implicit spark
   }
 
   override def writeEmptyDataset[T <: Product : universe.TypeTag : ClassTag](pathOrTable: String): Unit = {
-    val df = Seq.empty[T].toDS
+    val df = Seq.empty[T].toDS()
 
     df.write
       .mode(SaveMode.Overwrite)
@@ -152,7 +152,7 @@ class BookkeeperDeltaPath(bookkeepingPath: String, batchId: Long)(implicit spark
   }
 
   private def migrateModelViaEmptyDataset[T <: Product : universe.TypeTag : ClassTag](pathOrTable: String): Unit = {
-    val df = Seq.empty[T].toDS
+    val df = Seq.empty[T].toDS()
 
     df.write
       .mode(SaveMode.Append)
