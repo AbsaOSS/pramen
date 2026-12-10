@@ -17,7 +17,7 @@
 package za.co.absa.pramen.core.metastore.peristence
 
 import org.apache.spark.sql.functions._
-import org.apache.spark.sql.{DataFrame, SparkSession}
+import org.apache.spark.sql.{Column, DataFrame, SparkSession}
 import org.slf4j.LoggerFactory
 import za.co.absa.pramen.api.PartitionScheme
 
@@ -90,16 +90,15 @@ object MetastorePersistenceIcebergOps {
     }
   }
 
-  def overwriteDailyPartition(infoDate: LocalDate,
-                              df: DataFrame,
-                              table: String,
-                              infoDateColumn: String,
-                              writerOptions: Map[String, String]): Unit = {
+  def overwriteWithCondition(condition: Column,
+                             df: DataFrame,
+                             table: String,
+                             writerOptions: Map[String, String]): Unit = {
     df.writeTo(table)
       .option("mergeSchema", "true")
       .option("check-ordering", "false")
       .options(writerOptions)
-      .overwrite(col(infoDateColumn) === Date.valueOf(infoDate))
+      .overwrite(condition)
   }
 
   def overwriteFullTable(df: DataFrame, table: String, writerOptions: Map[String, String]): Unit = {

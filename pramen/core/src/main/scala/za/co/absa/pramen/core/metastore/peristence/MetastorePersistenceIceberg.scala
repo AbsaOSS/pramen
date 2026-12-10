@@ -36,11 +36,13 @@ class MetastorePersistenceIceberg(table: CatalogTable,
                                   batchIdColumn: String,
                                   batchId: Long,
                                   partitionScheme: PartitionScheme,
+                                  additionalPartitions: String,
                                   saveModeOpt: Option[SaveMode],
                                   writeOptions: Map[String, String],
                                   tableProperties: Map[String, String]
                                  )(implicit spark: SparkSession) extends MetastorePersistence {
 
+  import MetastorePersistenceIceberg._
   import MetastorePersistenceIcebergOps._
 
   private val log = LoggerFactory.getLogger(this.getClass)
@@ -74,7 +76,13 @@ class MetastorePersistenceIceberg(table: CatalogTable,
         if (partitionScheme == PartitionScheme.Overwrite) {
           overwriteFullTable(dfToSave, fullTableName, writerOptionsWithAdditionalMetadata)
         } else {
-          overwriteDailyPartition(infoDate, dfToSave, fullTableName, infoDateColumn, writerOptionsWithAdditionalMetadata)
+          if (additionalPartitions.nonEmpty) {
+            val condition = getWhereConditionFilterForPartition(additionalPartitions)
+
+            overwriteWithCondition(col(infoDateColumn) === Date.valueOf(infoDate) && condition, dfToSave, fullTableName, writerOptionsWithAdditionalMetadata)
+          } else {
+            overwriteWithCondition(col(infoDateColumn) === Date.valueOf(infoDate), dfToSave, fullTableName, writerOptionsWithAdditionalMetadata)
+          }
         }
       }
     } else {
@@ -172,7 +180,11 @@ class MetastorePersistenceIceberg(table: CatalogTable,
         df.drop(infoDateColumn)
           .select(lit(Date.valueOf(infoDate)).as(infoDateColumn) +: df.columns.map(col): _*)
       case _ =>
-        df.withColumn(infoDateColumn, lit(Date.valueOf(infoDate)))
+        if (additionalPartitions.isEmpty)
+          df.withColumn(infoDateColumn, lit(Date.valueOf(infoDate)))
+        else {
+          MetastorePersistence.addAdditionalPartitionColumns(df.withColumn(infoDateColumn, lit(Date.valueOf(infoDate))), additionalPartitions)
+        }
     }
   }
 }
@@ -206,6 +218,26 @@ object MetastorePersistenceIceberg {
         Seq(s"""ALTER TABLE $table ADD PARTITION FIELD year($infoDateColumn)""")
       case _ =>
         throw new UnsupportedOperationException(s"Partition scheme $partitionScheme is not supported for adding generated columns.")
+    }
+  }
+
+  private[core] def getWhereConditionFilterForPartition(additionalPartitions: String): Column = {
+    if (additionalPartitions.nonEmpty) {
+      additionalPartitions.split('/').filter(_.nonEmpty).map{ expr =>
+        val tokens = expr.split('=')
+        if (tokens.length != 2) {
+          throw new IllegalArgumentException(s"Invalid partition path syntax: '$expr' in additional_partitions='$additionalPartitions'")
+        }
+        val (column, value) = (tokens(0), tokens(1))
+        val isNumeric = value.nonEmpty && value.forall(c => c >= '0' && c <= '9')
+        if (isNumeric) {
+          col(column) === lit(value.toInt)
+        } else {
+          col(column) === lit(value)
+        }
+      }.reduce(_ && _)
+    } else {
+      lit(true)
     }
   }
 }
