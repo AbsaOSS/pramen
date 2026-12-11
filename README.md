@@ -3187,9 +3187,6 @@ Alternatively, you can use command line to run bulk loads without changing the c
 ```
 
 ### Using inner partitions
-> [!NOTE]
->  This is for Parquet and Raw only
-
 By default tables in the metastore are partitioned by `pramen_info_date` (or a renamed version of this column). But for compatibility
 with legacy systems it is possible to add additional inner partitions, e.g. `encealdus_info_versions`. In this case inner partition
 values are fixed per pipeline execution and are explicitly specified in configuration. 
@@ -3198,6 +3195,7 @@ Things to note:
 - Reading data from date range will read all inner partitions.
 - When transforming from a table with inner partitions to a table without inner partitions inner partition values become
   regular columns unless dropped.
+- This feature is supported for: Parquet, Delta, Iceberg, and Raw formats
 
 Example configuration:
 ```hocon

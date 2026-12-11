@@ -686,6 +686,105 @@ class MetastorePersistenceSuite extends AnyWordSpec with SparkTestBase with Temp
     compareText(actual, expected)
   }
 
+  def testInnerPartitions(mtp1: MetastorePersistence, mtp2: MetastorePersistence): Assertion = {
+    val expected1 =
+      """[ {
+        |  "a" : "A",
+        |  "b" : 1,
+        |  "info_date" : "2021-10-12",
+        |  "info_version" : 1,
+        |  "country" : "za"
+        |}, {
+        |  "a" : "B",
+        |  "b" : 2,
+        |  "info_date" : "2021-10-12",
+        |  "info_version" : 1,
+        |  "country" : "za"
+        |}, {
+        |  "a" : "C",
+        |  "b" : 3,
+        |  "info_date" : "2021-10-12",
+        |  "info_version" : 1,
+        |  "country" : "za"
+        |} ]""".stripMargin
+
+    val expected2 =
+      """[ {
+        |  "a" : "A",
+        |  "b" : 1,
+        |  "info_date" : "2021-10-12",
+        |  "info_version" : 2,
+        |  "country" : "gh"
+        |}, {
+        |  "a" : "B",
+        |  "b" : 2,
+        |  "info_date" : "2021-10-12",
+        |  "info_version" : 2,
+        |  "country" : "gh"
+        |}, {
+        |  "a" : "C",
+        |  "b" : 3,
+        |  "info_date" : "2021-10-12",
+        |  "info_version" : 2,
+        |  "country" : "gh"
+        |} ]""".stripMargin
+
+    val expected3 =
+      """
+        |[ {
+        |  "a" : "A",
+        |  "b" : 1,
+        |  "info_date" : "2021-10-12",
+        |  "info_version" : 1,
+        |  "country" : "za"
+        |}, {
+        |  "a" : "A",
+        |  "b" : 1,
+        |  "info_date" : "2021-10-12",
+        |  "info_version" : 2,
+        |  "country" : "gh"
+        |}, {
+        |  "a" : "B",
+        |  "b" : 2,
+        |  "info_date" : "2021-10-12",
+        |  "info_version" : 1,
+        |  "country" : "za"
+        |}, {
+        |  "a" : "B",
+        |  "b" : 2,
+        |  "info_date" : "2021-10-12",
+        |  "info_version" : 2,
+        |  "country" : "gh"
+        |}, {
+        |  "a" : "C",
+        |  "b" : 3,
+        |  "info_date" : "2021-10-12",
+        |  "info_version" : 1,
+        |  "country" : "za"
+        |}, {
+        |  "a" : "C",
+        |  "b" : 3,
+        |  "info_date" : "2021-10-12",
+        |  "info_version" : 2,
+        |  "country" : "gh"
+        |} ]""".stripMargin
+
+    mtp1.saveTable(infoDate, getDf, Some(3))
+    mtp2.saveTable(infoDate, getDf, Some(3))
+
+    val df1 = mtp1.loadTable(Some(infoDate), Some(infoDate))
+    val df2 = mtp2.loadTable(Some(infoDate), Some(infoDate))
+    val df3 = mtp1.loadTable(Some(infoDate.minusDays(1)), Some(infoDate.plusDays(1)))
+
+    val actual1 = SparkUtils.dataFrameToJson(df1.orderBy("a"))
+    val actual2 = SparkUtils.dataFrameToJson(df2.orderBy("a"))
+    val actual3 = SparkUtils.dataFrameToJson(df3.orderBy("a", "info_version"))
+
+    compareText(actual1, expected1)
+    compareText(actual2, expected2)
+    compareText(actual3, expected3)
+  }
+
   "apply()" should {
     "create a persistence from config" in {
       withTempDirectory("mt_persist") { tempDir =>
@@ -762,6 +861,14 @@ class MetastorePersistenceSuite extends AnyWordSpec with SparkTestBase with Temp
       "support path creation" in {
         withTempDirectory("mt_persist") { tempDir =>
           testPathCreation(getParquetMtPersistence(tempDir, pathSuffix = "a/b/c/d"))
+        }
+      }
+
+      "support inner partitions" in {
+        withTempDirectory("mt_persist") { tempDir =>
+          val mtp1 = getParquetMtPersistence(tempDir, pathSuffix = "a/b/c/d", additionalPartitions = "info_version=1/country=za")
+          val mtp2 = getParquetMtPersistence(tempDir, pathSuffix = "a/b/c/d", additionalPartitions = "info_version=2/country=gh")
+          testInnerPartitions(mtp1, mtp2)
         }
       }
 
@@ -977,13 +1084,15 @@ class MetastorePersistenceSuite extends AnyWordSpec with SparkTestBase with Temp
   def getParquetMtPersistence(tempDir: String,
                               partitionInfo: PartitionInfo = PartitionInfo.Default,
                               pathSuffix: String = "parquet",
+                              additionalPartitions: String = "",
                               saveModeOpt: Option[SaveMode] = None): MetastorePersistence = {
 
     val mt = MetaTableFactory.getDummyMetaTable(name = "table1",
       format = DataFormat.Parquet(s"$tempDir/$pathSuffix", partitionInfo),
       infoDateColumn = infoDateColumn,
       infoDateFormat = infoDateFormat,
-      saveModeOpt = saveModeOpt
+      saveModeOpt = saveModeOpt,
+      additionalPartitions = additionalPartitions
     )
 
     MetastorePersistence.fromMetaTable(mt, null, batchId = 0)
