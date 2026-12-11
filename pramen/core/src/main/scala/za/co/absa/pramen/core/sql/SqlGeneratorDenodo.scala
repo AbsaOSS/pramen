@@ -39,6 +39,41 @@ object SqlGeneratorDenodo {
     JdbcDialects.registerDialect(DenodoDialect)
     true
   }
+
+  /**
+    * Determines the timezone of the database server by executing the query returned by `getServerTimezoneQuery`
+    * against the given connection and parsing the offset of the returned timestamp.
+    *
+    * @param connection    An open JDBC connection to the database server whose timezone should be determined.
+    * @param timezoneQuery The query that returns the current timestamp and the current timestamp
+    *                      in epoch seconds.
+    * @return A `Success` containing the server's `ZoneId` if the query returns a valid timezone identifier,
+    *         or a `Failure` if the query fails, returns no rows, returns NULL, or returns a value that cannot
+    *         be parsed as a `ZoneId`.
+    */
+  def getServerTimezone(connection: Connection, timezoneQuery: String): Try[ZoneId] = {
+    Try {
+      val statement = connection.createStatement()
+      try {
+        val resultSet = statement.executeQuery(timezoneQuery)
+        try {
+          if (resultSet.next()) {
+            val currentTimestamp = resultSet.getString(1)
+            if (currentTimestamp == null) {
+              throw new IllegalStateException(s"The server timezone query returned NULL: $timezoneQuery")
+            }
+            TimeUtils.getTimezoneFromTimestampString(currentTimestamp).get
+          } else {
+            throw new IllegalStateException(s"The server timezone query returned no rows: $timezoneQuery")
+          }
+        } finally {
+          resultSet.close()
+        }
+      } finally {
+        statement.close()
+      }
+    }
+  }
 }
 
 class SqlGeneratorDenodo(sqlConfig: SqlConfig) extends SqlGeneratorBase(sqlConfig) {
@@ -81,40 +116,9 @@ class SqlGeneratorDenodo(sqlConfig: SqlConfig) extends SqlGeneratorBase(sqlConfi
 
   override def getServerTimezoneQuery: String = "SELECT CURRENT_TIMESTAMP AS ts, GETTIMEINMILLIS(CURRENT_TIMESTAMP) / 1000 AS epoch_sec"
 
-  /**
-    * Determines the timezone of the database server by executing the query returned by `getServerTimezoneQuery`
-    * against the given connection and parsing the offset of the returned timestamp.
-    *
-    * @param connection An open JDBC connection to the database server whose timezone should be determined.
-    * @return A `Success` containing the server's `ZoneId` if the query returns a valid timezone identifier,
-    *         or a `Failure` if the query fails, returns no rows, returns NULL, or returns a value that cannot
-    *         be parsed as a `ZoneId`.
-    */
   override def getServerTimezone(connection: Connection): Try[ZoneId] = {
-    Try {
-      val query = getServerTimezoneQuery
-      val statement = connection.createStatement()
-      try {
-        val resultSet = statement.executeQuery(query)
-        try {
-          if (resultSet.next()) {
-            val currentTimestamp = resultSet.getString(1)
-            if (currentTimestamp == null) {
-              throw new IllegalStateException(s"The server timezone query returned NULL: $query")
-            }
-            TimeUtils.getTimezoneFromTimestampString(currentTimestamp).get
-          } else {
-            throw new IllegalStateException(s"The server timezone query returned no rows: $query")
-          }
-        } finally {
-          resultSet.close()
-        }
-      } finally {
-        statement.close()
-      }
-    }
+    SqlGeneratorDenodo.getServerTimezone(connection, getServerTimezoneQuery)
   }
-
 
   override def getWhere(dateBegin: LocalDate, dateEnd: LocalDate): String = {
     if (sqlConfig.infoDateType == SqlColumnType.DATE && dateBegin == dateEnd) {
