@@ -90,6 +90,32 @@ class BookkeeperSuite extends AnyWordSpec
       closable.close()
     }
 
+    "not touch the database when bookkeeping is disabled" in {
+      // A URL that cannot be reached: any attempt to open it fails the test.
+      val unusedJdbcConfig = JdbcConfig(
+        "org.postgresql.Driver",
+        Some("jdbc:postgresql://127.0.0.1:1/none"),
+        Nil,
+        None,
+        None,
+        None
+      )
+
+      val bookkeepingConfig = BookkeepingConfigFactory.getDummyBookkeepingConfig(
+        bookkeepingEnabled = false,
+        bookkeepingJdbcConfig = Some(unusedJdbcConfig)
+      )
+
+      val (bk, _, journal, metadataManager, bulkLoadStateManager, closable) =
+        Bookkeeper.fromConfig(bookkeepingConfig, runtimeConfig, 0L)
+
+      assert(bk.isInstanceOf[BookkeeperNull])
+      assert(journal.isInstanceOf[JournalNull])
+      assert(metadataManager.isInstanceOf[MetadataManagerNull])
+      assert(bulkLoadStateManager.isInstanceOf[BulkLoadStateManagerNull])
+      closable.close()
+    }
+
     if (mongoDbExecutable.nonEmpty) {
       "build bookkeeper, token lock, journal, and closable object for MongoDB" in {
         val bookkeepingConfig = BookkeepingConfigFactory.getDummyBookkeepingConfig(

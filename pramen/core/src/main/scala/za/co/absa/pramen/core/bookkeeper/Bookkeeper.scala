@@ -93,7 +93,9 @@ object Bookkeeper {
     val hasBookkeepingJdbc = bookkeepingConfig.bookkeepingJdbcConfig.exists(_.primaryUrl.isDefined)
     val hasBookkeepingDynamoDb = bookkeepingConfig.dynamoDbRegion.isDefined
 
-    val dbOpt = if (hasBookkeepingJdbc) {
+    // Do not open a database connection when bookkeeping is disabled: every consumer below
+    // is skipped in that case, and a configured JDBC URL must not make the run depend on the DB.
+    val dbOpt = if (hasBookkeepingJdbc && bookkeepingConfig.bookkeepingEnabled) {
       val jdbcConfig = bookkeepingConfig.bookkeepingJdbcConfig.get
       val syncDb = PramenDb(jdbcConfig)
       Option(syncDb)
