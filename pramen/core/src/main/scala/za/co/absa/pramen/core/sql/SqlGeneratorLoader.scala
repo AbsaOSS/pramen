@@ -60,6 +60,8 @@ object SqlGeneratorLoader {
       case "org.hsqldb.jdbc.JDBCDriver"                   => new SqlGeneratorHsqlDb(sqlConfig)
       case "com.ibm.db2.jcc.DB2Driver"                    => new SqlGeneratorDb2(sqlConfig)
       case "com.databricks.client.jdbc.Driver"            => new SqlGeneratorDatabricks(sqlConfig)
+      case "net.snowflake.client.jdbc.SnowflakeDriver"    => new SqlGeneratorSnowflake(sqlConfig)
+      case "net.snowflake.client.api.driver.SnowflakeDriver" => new SqlGeneratorSnowflake(sqlConfig)
       case d                                              =>
         log.warn(s"Unsupported JDBC driver: '$d'. Trying to use a generic SQL generator.")
         new SqlGeneratorGeneric(sqlConfig)
