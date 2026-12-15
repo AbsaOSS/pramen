@@ -114,3 +114,21 @@ class SqlGeneratorGeneric(sqlConfig: SqlConfig) extends SqlGeneratorBase(sqlConf
     limit.map(n => s" LIMIT $n").getOrElse("")
   }
 }
+
+object SqlGeneratorGeneric {
+  /**
+    * Determines whether a single-day info date filter should use an equality predicate.
+    *
+    * DATE, STRING and NUMBER columns hold exactly one value per day, and STRING/NUMBER values formatted
+    * with non-sortable patterns (e.g. 'ddMMyyyy') cannot be compared with range predicates. DATETIME
+    * columns hold arbitrary times within a day, so they keep the half-open range [day, day + 1).
+    */
+  private[core] def isEqualityForSingleDay(infoDateType: SqlColumnType): Boolean = {
+    infoDateType match {
+      case SqlColumnType.DATE     => true
+      case SqlColumnType.STRING   => true
+      case SqlColumnType.NUMBER   => true
+      case SqlColumnType.DATETIME => false
+    }
+  }
+}

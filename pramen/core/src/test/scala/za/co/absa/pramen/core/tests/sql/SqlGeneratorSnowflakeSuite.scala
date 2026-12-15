@@ -84,14 +84,14 @@ class SqlGeneratorSnowflakeSuite extends AnyWordSpec {
 
     "date is in STRING format" in {
       assert(genStr.getCountQuery("A", date1, date1) ==
-        "SELECT COUNT(*) AS CNT FROM A WHERE D >= '2020-08-17' AND D < '2020-08-18'")
+        "SELECT COUNT(*) AS CNT FROM A WHERE D = '2020-08-17'")
       assert(genStr.getCountQuery("A", date1, date2) ==
         "SELECT COUNT(*) AS CNT FROM A WHERE D >= '2020-08-17' AND D < '2020-08-31'")
     }
 
     "date is in NUMBER format" in {
       assert(genNum.getCountQuery("A", date1, date1) ==
-        "SELECT COUNT(*) AS CNT FROM A WHERE D >= 20200817 AND D < 20200818")
+        "SELECT COUNT(*) AS CNT FROM A WHERE D = 20200817")
       assert(genNum.getCountQuery("A", date1, date2) ==
         "SELECT COUNT(*) AS CNT FROM A WHERE D >= 20200817 AND D < 20200831")
     }
@@ -121,14 +121,14 @@ class SqlGeneratorSnowflakeSuite extends AnyWordSpec {
 
     "date is in STRING format" in {
       assert(genStr.getDataQuery("A", date1, date1, Nil, None) ==
-        "SELECT * FROM A WHERE D >= '2020-08-17' AND D < '2020-08-18'")
+        "SELECT * FROM A WHERE D = '2020-08-17'")
       assert(genStr.getDataQuery("A", date1, date2, Nil, None) ==
         "SELECT * FROM A WHERE D >= '2020-08-17' AND D < '2020-08-31'")
     }
 
     "date is in NUMBER format" in {
       assert(genNum.getDataQuery("A", date1, date1, Nil, None) ==
-        "SELECT * FROM A WHERE D >= 20200817 AND D < 20200818")
+        "SELECT * FROM A WHERE D = 20200817")
       assert(genNum.getDataQuery("A", date1, date2, Nil, None) ==
         "SELECT * FROM A WHERE D >= 20200817 AND D < 20200831")
     }
