@@ -18,6 +18,7 @@ package za.co.absa.pramen.core.sql
 
 import za.co.absa.pramen.api.offset.OffsetValue
 import za.co.absa.pramen.api.sql.{SqlColumnType, SqlConfig, SqlGeneratorBase}
+import za.co.absa.pramen.core.sql.SqlGeneratorGeneric.isEqualityForSingleDay
 
 import java.time.format.DateTimeFormatter
 import java.time.{LocalDate, LocalTime, ZoneId, ZonedDateTime}
@@ -69,7 +70,7 @@ class SqlGeneratorSnowflake(sqlConfig: SqlConfig) extends SqlGeneratorBase(sqlCo
 
 
   override def getWhere(dateBegin: LocalDate, dateEnd: LocalDate): String = {
-    if (sqlConfig.infoDateType == SqlColumnType.DATE && dateBegin == dateEnd) {
+    if (dateBegin == dateEnd && isEqualityForSingleDay(sqlConfig.infoDateType)) {
       val dateBeginLit = getDateLiteral(dateBegin)
 
       s"$infoDateColumn = $dateBeginLit"
