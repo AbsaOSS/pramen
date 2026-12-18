@@ -17,6 +17,8 @@
 package za.co.absa.pramen.core.notify
 
 import com.typesafe.config.Config
+import jakarta.mail.internet.{InternetAddress, MimeBodyPart, MimeMessage, MimeMultipart}
+import jakarta.mail.{Message, Session, Transport}
 import org.slf4j.LoggerFactory
 import za.co.absa.pramen.api.notification.NotificationEntry
 import za.co.absa.pramen.core.config.Keys
@@ -25,8 +27,6 @@ import za.co.absa.pramen.core.utils.{ConfigUtils, ThreadUtils}
 
 import java.util.Properties
 import java.util.concurrent.TimeUnit
-import javax.mail.internet.{InternetAddress, MimeBodyPart, MimeMessage, MimeMultipart}
-import javax.mail.{Message, Session, Transport}
 import scala.concurrent.duration.Duration
 import scala.util.control.NonFatal
 

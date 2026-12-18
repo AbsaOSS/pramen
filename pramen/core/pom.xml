@@ -122,11 +122,10 @@
             <artifactId>slick-hikaricp_${scala.compat.version}</artifactId>
         </dependency>
 
-
-        <!-- https://search.maven.org/artifact/com.sun.mail/javax.mail -->
+        <!-- https://central.sonatype.com/artifact/org.eclipse.angus/angus-mail/versions -->
         <dependency>
-            <groupId>com.sun.mail</groupId>
-            <artifactId>javax.mail</artifactId>
+            <groupId>org.eclipse.angus</groupId>
+            <artifactId>angus-mail</artifactId>
         </dependency>
 
         <!-- https://search.maven.org/artifact/com.github.yruslan/channel_scala_2.12 -->

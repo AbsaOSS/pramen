@@ -37,7 +37,7 @@ object Dependencies {
     "org.postgresql"         %  "postgresql"                % postgreSqlDriverVersion,
     "com.github.scopt"       %% "scopt"                     % scoptVersion,
     "com.github.yruslan"     %% "channel_scala"             % channelVersion,
-    "com.sun.mail"           %  "javax.mail"                % javaXMailVersion,
+    "org.eclipse.angus"      %  "angus-mail"                % angusMailVersion,
     "com.lihaoyi"            %% "requests"                  % requestsVersion,
     "org.scala-lang.modules" %% "scala-collection-compat"   % scalaCompatColsVersion     % Test,
     "org.scalatest"          %% "scalatest"                 % scalatestVersion           % Test,

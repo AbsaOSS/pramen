@@ -307,11 +307,11 @@
                 <version>1.4.9</version>
             </dependency>
 
-            <!-- https://search.maven.org/artifact/com.sun.mail/javax.mail -->
+            <!-- https://central.sonatype.com/artifact/org.eclipse.angus/angus-mail/versions -->
             <dependency>
-                <groupId>com.sun.mail</groupId>
-                <artifactId>javax.mail</artifactId>
-                <version>1.6.2</version>
+                <groupId>org.eclipse.angus</groupId>
+                <artifactId>angus-mail</artifactId>
+                <version>2.0.5</version>
             </dependency>
 
             <!-- https://mvnrepository.com/artifact/org.hsqldb/hsqldb -->
