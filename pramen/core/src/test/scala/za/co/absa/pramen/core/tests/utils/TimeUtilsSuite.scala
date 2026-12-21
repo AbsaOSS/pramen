@@ -132,6 +132,25 @@ class TimeUtilsSuite extends AnyWordSpec {
         Thread.sleep(100)
       }
     }
+
+    "log the elapsed time and rethrow the exception when the action takes too long and fails" in {
+      var actionExecuted = false
+      val start = System.currentTimeMillis()
+
+      val ex = intercept[IllegalStateException] {
+        TimeUtils.withTooLongElapsedTimeLogged("Elapsed time:", 1) {
+          actionExecuted = true
+          Thread.sleep(100)
+          throw new IllegalStateException("Test exception")
+        }
+      }
+
+      val elapsed = System.currentTimeMillis() - start
+
+      assert(actionExecuted)
+      assert(ex.getMessage == "Test exception")
+      assert(elapsed >= 100)
+    }
   }
 
   "getTimezoneFromTimestampString" should {
