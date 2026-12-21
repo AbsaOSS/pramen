@@ -28,7 +28,7 @@ object Versions {
   val hsqlDbVersion = "2.7.1"
   val slickVersion = "3.3.3"
   val scoptVersion = "3.7.1"
-  val channelVersion = "0.2.1"
+  val channelVersion = "0.2.2"
   val requestsVersion = "0.8.0"
   val angusMailVersion = "2.0.5"
   val embeddedMongoDbVersion = "4.22.0"

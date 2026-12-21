@@ -93,7 +93,6 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
   @volatile private var maxNumberOfColumns: Option[Long] = None
 
   // Event processing
-  @volatile private var pendingEvents = 0
   private val eventChannel = Channel.make[(PipelineStateSnapshot, PramenEvent)](MAXIMUM_EVENTS_IN_QUEUE)
   private val eventThread = new Thread(new Runnable {
     override def run(): Unit = pramenEventLoop()
@@ -463,10 +462,11 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
       }
 
       try {
-        eventChannel.send(stateSnapshot, event)
-        this.synchronized {
-          pendingEvents += 1
+        val waitingInQueue = eventChannel.length
+        if (waitingInQueue >= MAXIMUM_EVENTS_IN_QUEUE) {
+          log.warn(s"Pramen event listeners queue is full ($waitingInQueue events are waiting to be processed), waiting for the next event to be processed before continue...")
         }
+        eventChannel.send(stateSnapshot, event)
       } catch {
         case NonFatal(ex) =>
           log.warn(s"Received an event ${event.getClass.getName}, but not processing because the event system had an issue and stopped processing events.", ex)
@@ -494,7 +494,6 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
     try {
       eventChannel.foreach { case (stateSnapshot, event) =>
         val listeners = this.synchronized {
-          pendingEvents -= 1
           pramenEventListeners.toList
         }
 
@@ -503,16 +502,20 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
             throw new InterruptedException("The Pramen event thread has been interrupted.")
           }
 
+          val eventStr = PramenEventRenderer.renderEventWithListener(listener, event)
+
           try {
-            listener.onEvent(stateSnapshot, event)
+            TimeUtils.withTooLongElapsedTimeLogged(s"$eventStr elapsed time:", WARN_EVENT_PROCESSING_TIME_MS) {
+              listener.onEvent(stateSnapshot, event)
+            }
           } catch {
             case ex: InterruptedException =>
-              log.warn(s"The event thread has been interrupted while processing an event for listener: ${listener.getClass.getName}", ex)
+              log.warn(s"The event thread has been interrupted while processing an event for listener: $eventStr", ex)
               Thread.currentThread().interrupt()
               throw ex
 
             case NonFatal(ex) =>
-              log.error(s"A Pramen event listener has thrown an exception: ${listener.getClass.getName}", ex)
+              log.error(s"A Pramen event listener has thrown an exception: $eventStr", ex)
 
               this.synchronized {
                 pramenEventListenerFailures += PramenEventListenerFailure.PramenEventTaskFailure(
@@ -650,7 +653,7 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
   }
 
   private def waitForEventListenersToFinish(): Unit = {
-    val pendingEventsLocal = pendingEvents
+    val pendingEventsLocal = eventChannel.length
     eventChannel.close()
     if (pramenEventListeners.nonEmpty && eventThread.isAlive) {
       log.info(s"Waiting for the event thread to finish processing events for ${pramenEventListeners.size} listeners ($pendingEventsLocal events are pending)...")
@@ -765,6 +768,7 @@ object PipelineStateImpl {
   val MAXIMUM_EVENTS_IN_QUEUE = 10
   val NOTIFICATION_STRICT_FAILURES_KEY = "pramen.notifications.strict.failures"
   val SUPPRESS_WARNING_STARTING_WITH = "Based on outdated tables: "
+  val WARN_EVENT_PROCESSING_TIME_MS = 5000
 
   val EXIT_CODE_SUCCESS = 0
   val EXIT_CODE_APP_FAILED = 1
