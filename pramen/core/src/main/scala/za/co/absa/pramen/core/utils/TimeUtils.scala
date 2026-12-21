@@ -168,11 +168,18 @@ object TimeUtils {
     * @return Unit
     */
   def withTooLongElapsedTimeLogged(description: String, maximumTimeMs: Long)(f: => Unit): Unit = {
-    val elapsedTimeMs = withElapsedTimeMs(f)
 
-    if (elapsedTimeMs > maximumTimeMs) {
-      val elapsedTimeStr = prettyPrintElapsedTime(elapsedTimeMs)
-      log.warn(s"$description $elapsedTimeStr")
+    val startNanos = System.nanoTime()
+    try {
+      f
+    } finally {
+      val finishNanos = System.nanoTime()
+      val elapsedTimeMs = (finishNanos - startNanos) / nanosecondsPerMillisecond
+
+      if (elapsedTimeMs > maximumTimeMs) {
+        val elapsedTimeStr = prettyPrintElapsedTime(elapsedTimeMs)
+        log.warn(s"$description $elapsedTimeStr")
+      }
     }
   }
 
