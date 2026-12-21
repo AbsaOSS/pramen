@@ -126,6 +126,14 @@ class TimeUtilsSuite extends AnyWordSpec {
     }
   }
 
+  "withTooLongElapsedTimeLogged" should {
+    "measure and log the elapsed time of a function call" in {
+      TimeUtils.withTooLongElapsedTimeLogged("Elapsed time:", 1) {
+        Thread.sleep(100)
+      }
+    }
+  }
+
   "getTimezoneFromTimestampString" should {
     "extract a positive offset from a timestamp with milliseconds" in {
       val result = TimeUtils.getTimezoneFromTimestampString("2026-10-16 15:02:28.436 +0200")

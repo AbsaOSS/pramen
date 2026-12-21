@@ -128,11 +128,11 @@ object TimeUtils {
     * @return the elapsed time in milliseconds it took to execute the block
     */
   def withElapsedTimeMs(f: => Unit): Long = {
-    val start = Instant.now()
+    val startNanos = System.nanoTime()
     f
-    val finish = Instant.now()
+    val finishNanos = System.nanoTime()
 
-    Duration.between(start, finish).toMillis
+    (finishNanos - startNanos) / nanosecondsPerMillisecond
   }
 
   /**
@@ -142,11 +142,9 @@ object TimeUtils {
     * @return the elapsed time in a human-readable format
     */
   def withElapsedTimeStr(f: => Unit): String = {
-    val start = Instant.now()
-    f
-    val finish = Instant.now()
+    val elapsedTimeMs = withElapsedTimeMs(f)
 
-    getElapsedTimeStr(start, finish)
+    prettyPrintElapsedTime(elapsedTimeMs)
   }
 
   /**
@@ -160,6 +158,22 @@ object TimeUtils {
     val elapsedTimeStr = withElapsedTimeStr(f)
 
     log.info(s"$description $elapsedTimeStr")
+  }
+
+  /**
+    * Executes the given block of code, measures its elapsed time, and logs the result with the provided description.
+    *
+    * @param description a descriptive message to be logged alongside the elapsed time
+    * @param f           the block of code to execute and measure
+    * @return Unit
+    */
+  def withTooLongElapsedTimeLogged(description: String, maximumTimeMs: Long)(f: => Unit): Unit = {
+    val elapsedTimeMs = withElapsedTimeMs(f)
+
+    if (elapsedTimeMs > maximumTimeMs) {
+      val elapsedTimeStr = prettyPrintElapsedTime(elapsedTimeMs)
+      log.warn(s"$description $elapsedTimeStr")
+    }
   }
 
   /**
@@ -200,6 +214,7 @@ object TimeUtils {
     }
   }
 
+  private val nanosecondsPerMillisecond: Long = 1000000L
   private val millisecondsPerSecond: Long = 1000
   private val millisecondsPerMinute: Long = millisecondsPerSecond * 60
   private val millisecondsPerHour: Long = millisecondsPerMinute * 60
