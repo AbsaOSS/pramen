@@ -29,7 +29,7 @@ import za.co.absa.pramen.core.runner.jobrunner.ConcurrentJobRunner
 import za.co.absa.pramen.core.runner.repartitioner.JobRepartitioner
 import za.co.absa.pramen.core.runner.splitter.ScheduleStrategyUtils.evaluateRunDate
 import za.co.absa.pramen.core.state.{PipelineState, WorkerStatusManager}
-import za.co.absa.pramen.core.utils.Emoji
+import za.co.absa.pramen.core.utils.{Emoji, StringUtils}
 import za.co.absa.pramen.core.utils.Emoji._
 
 import java.time.LocalDate
@@ -80,6 +80,10 @@ class OrchestratorImpl extends Orchestrator {
         dependencyResolver.setLazyTable(j.taskDef.outputTable.name, isLazy = true)
     }
 
+    var totalNumberOfJobs = jobs.count(!_.taskDef.outputTable.format.isLazy)
+    var finishedJobs = 0
+    state.setTotalNumberOfJobs(totalNumberOfJobs)
+
     jobs.foreach { j =>
       if (!j.taskDef.outputTable.format.isLazy) {
         j match {
@@ -116,7 +120,12 @@ class OrchestratorImpl extends Orchestrator {
         val isLazy = finishedJob.outputTable.format.isLazy
 
         if (!hasAnotherUnfinishedJob || !isSucceeded) {
-          updateDependencyResolver(dependencyResolver, finishedJob, isSucceeded, isLazy)
+          if (!isLazy) {
+            finishedJobs += 1
+            state.setNumberOfFinishedJobs(finishedJobs)
+          }
+
+          updateDependencyResolver(dependencyResolver, finishedJob, isSucceeded, isLazy, totalNumberOfJobs, finishedJobs)
         }
 
         state.addTaskCompletion(taskResults)
@@ -163,6 +172,8 @@ class OrchestratorImpl extends Orchestrator {
         }
       }
     }
+
+    state.setNumberOfFinishedJobs(totalNumberOfJobs)
 
     pendingJobs.foreach(job => {
       log.warn(s"$WARNING Job '${job.name}' outputting to '${job.outputTable.name}' is SKIPPED.")
@@ -263,22 +274,28 @@ class OrchestratorImpl extends Orchestrator {
   private def updateDependencyResolver(dependencyResolver: DependencyResolver,
                                        job: Job,
                                        isSucceeded: Boolean,
-                                       isLazy: Boolean): Unit = {
+                                       isLazy: Boolean,
+                                       totalJobCount: Int,
+                                       finishedJobs: Int): Unit = {
     val outputTable = job.outputTable
+
+    val progressBar = if (totalJobCount > 0) {
+      StringUtils.renderProgressBar(finishedJobs.toDouble / totalJobCount.toDouble, 20)
+    } else ""
 
     if (isSucceeded) {
       if (isLazy) {
         log.info(s"Lazy job '${job.name}' outputting to '${outputTable.name}' has been registered for the future use.")
       } else {
-        log.info(s"$SUCCESS Job '${job.name}' outputting to '${outputTable.name}' has SUCCEEDED.")
+        log.info(s"$SUCCESS Job '${job.name}' outputting to '${outputTable.name}' has SUCCEEDED $progressBar.")
       }
 
       dependencyResolver.setAvailableTable(outputTable.name)
     } else {
       if (job.operation.isCritical) {
-        log.warn(s"$FAILURE Job '${job.name}' outputting to '${outputTable.name}' has FAILED (critical).")
+        log.warn(s"$FAILURE Job '${job.name}' outputting to '${outputTable.name}' has FAILED (critical) $progressBar.")
       } else {
-        log.warn(s"$FAILURE Job '${job.name}' outputting to '${outputTable.name}' has FAILED.")
+        log.warn(s"$FAILURE Job '${job.name}' outputting to '${outputTable.name}' has FAILED $progressBar.")
       }
 
       dependencyResolver.setFailedTable(outputTable.name)

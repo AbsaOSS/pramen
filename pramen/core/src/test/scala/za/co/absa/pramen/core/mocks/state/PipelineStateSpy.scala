@@ -45,6 +45,8 @@ class PipelineStateSpy extends PipelineState {
   var numberOfRecordsIngested: Option[Long] = None
   var maxNumberOfColumns: Option[Long] = None
   var eventListenerEventsSent = 0
+  var jobsFinished = 0
+  var jobsTotal = 0
 
   override def getState: PipelineStateSnapshot = {
     PipelineStateSnapshotFactory.getDummyPipelineStateSnapshot(PipelineInfoFactory.getDummyPipelineInfo(sparkApplicationId = sparkAppId),
@@ -118,6 +120,10 @@ class PipelineStateSpy extends PipelineState {
   override def setExecutionAdditionalOption(key: String, value: String): Unit = synchronized {
     executionAdditionalOptions.put(key, value)
   }
+
+  override def setTotalNumberOfJobs(count: Int): Unit = jobsTotal= count
+
+  override def setNumberOfFinishedJobs(count: Int): Unit = jobsFinished = count
 
   override def addTaskCompletion(statuses: Seq[TaskResult]): Unit = synchronized {
     completedStatuses ++= statuses
