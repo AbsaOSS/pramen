@@ -34,6 +34,7 @@ object MetastorePersistenceIcebergOps {
                          location: Option[String] = None,
                          description: String = "",
                          partitionScheme: PartitionScheme,
+                         additionalPartitionColumns: Seq[String],
                          tableProperties: Map[String, String],
                          writerOptions: Map[String, String]): Unit = {
     implicit val spark: SparkSession = df.sparkSession
@@ -69,7 +70,10 @@ object MetastorePersistenceIcebergOps {
 
     val partitionedWriter = partitionScheme match {
       case PartitionScheme.PartitionByDay =>
-        writerWithProperties.partitionedBy(col(infoDateColumn))
+        if (additionalPartitionColumns.isEmpty)
+          writerWithProperties.partitionedBy(col(infoDateColumn))
+        else
+          writerWithProperties.partitionedBy(col(infoDateColumn), additionalPartitionColumns.map(col): _*)
       case _ =>
         writerWithProperties
     }
