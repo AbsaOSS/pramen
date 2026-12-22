@@ -384,4 +384,36 @@ object StringUtils {
     }
     out.toString
   }
+
+  /**
+    * Renders a text-based progress bar with the completion percentage.
+    *
+    * The fraction is clamped to the range [0.0, 1.0]. The bar consists of `size` characters,
+    * where completed segments are shown as '█' and remaining segments as '░'. The bar is
+    * enclosed in square brackets and followed by the percentage formatted with two decimal places.
+    *
+    * @param fraction The completed fraction of the progress, expected to be between 0.0 and 1.0.
+    *                 Values outside this range are clamped.
+    * @param size     The total number of characters in the progress bar. Must be greater than 0.
+    * @return A string containing the rendered progress bar followed by the completion percentage.
+    */
+  def renderProgressBar(fraction: Double, size: Int): String = {
+    require(size > 0)
+
+    val fixedFraction = if (fraction < 0.0) {
+      0.0
+    } else if (fraction > 1.0) {
+      1.0
+    } else {
+      fraction
+    }
+
+    val numCompleted = Math.round(size*fixedFraction).toInt
+    val numLeft = size - numCompleted
+
+    val progress = "█" * numCompleted + "░" * numLeft
+    val percentage = fixedFraction * 100.0
+
+    f"[$progress] $percentage%3.2f %%"
+  }
 }
