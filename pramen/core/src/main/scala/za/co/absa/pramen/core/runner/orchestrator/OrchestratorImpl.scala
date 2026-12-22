@@ -119,12 +119,12 @@ class OrchestratorImpl extends Orchestrator {
 
         val isLazy = finishedJob.outputTable.format.isLazy
 
-        if (!hasAnotherUnfinishedJob || !isSucceeded) {
-          if (!isLazy) {
-            finishedJobs += 1
-            state.setNumberOfFinishedJobs(finishedJobs)
-          }
+        if (!isLazy) {
+          finishedJobs += 1
+          state.setNumberOfFinishedJobs(finishedJobs)
+        }
 
+        if (!hasAnotherUnfinishedJob || !isSucceeded) {
           updateDependencyResolver(dependencyResolver, finishedJob, isSucceeded, isLazy, totalNumberOfJobs, finishedJobs)
         }
 
