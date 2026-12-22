@@ -23,6 +23,7 @@ import org.slf4j.LoggerFactory
 import za.co.absa.pramen.api.{CatalogTable, PartitionScheme}
 import za.co.absa.pramen.core.metastore.MetaTableStats
 import za.co.absa.pramen.core.metastore.model.HiveConfig
+import za.co.absa.pramen.core.metastore.peristence.MetastorePersistence.getPartitionColumns
 import za.co.absa.pramen.core.utils.CatalogUtils
 import za.co.absa.pramen.core.utils.hive.QueryExecutor
 
@@ -87,7 +88,8 @@ class MetastorePersistenceIceberg(table: CatalogTable,
       }
     } else {
       log.info(s"Creating Iceberg table ${table.getFullTableName}...")
-      createIcebergTable(dfToSave, fullTableName, infoDateColumn, location, description, partitionScheme, tableProperties, writerOptionsWithAdditionalMetadata)
+      val additionalPartitionColumns = getPartitionColumns(additionalPartitions)
+      createIcebergTable(dfToSave, fullTableName, infoDateColumn, location, description, partitionScheme, additionalPartitionColumns, tableProperties, writerOptionsWithAdditionalMetadata)
     }
 
     getStats(infoDate, onlyForCurrentBatchId = false)
