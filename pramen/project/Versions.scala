@@ -21,7 +21,7 @@ object Versions {
   val defaultSparkVersionForScala213 = "4.1.2"
 
   val typesafeConfigVersion = "1.4.9"
-  val postgreSqlDriverVersion = "42.7.14"
+  val postgreSqlDriverVersion = "42.7.15"
   val msSqlDriverVersion = "1.3.1"
   val sqliteVersion = "3.54.1.0"
   val mongoDbScalaDriverVersion = "2.9.0"
