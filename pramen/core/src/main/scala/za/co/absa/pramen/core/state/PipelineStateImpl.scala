@@ -91,6 +91,8 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
   @volatile private var executorType: Option[String] = None
   @volatile private var numberOfRecordsIngested: Option[Long] = None
   @volatile private var maxNumberOfColumns: Option[Long] = None
+  @volatile private var jobsTotal: Int = 0
+  @volatile private var jobsFinished: Int = 0
 
   // Event processing
   private val eventChannel = Channel.make[(PipelineStateSnapshot, PramenEvent)](MAXIMUM_EVENTS_IN_QUEUE)
@@ -172,7 +174,9 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
       taskResults.toList,
       pipelineNotificationFailures.toList,
       pramenEventListenerFailures.toList,
-      customNotification
+      customNotification,
+      jobsFinished,
+      jobsTotal
     )
   }
 
@@ -314,6 +318,11 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
   override def setMaximumNumberOfColumns(count: Long): Unit = synchronized {
     maxNumberOfColumns = Option(Math.max(maxNumberOfColumns.getOrElse(0L), count))
   }
+
+  override def setTotalNumberOfJobs(count: Int): Unit = jobsTotal = count
+
+  override def setNumberOfFinishedJobs(count: Int): Unit = jobsFinished = count
+
 
   override def addTaskCompletion(statuses: Seq[TaskResult]): Unit = synchronized {
     ensureOpened()

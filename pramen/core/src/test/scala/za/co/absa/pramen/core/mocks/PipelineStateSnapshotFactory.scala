@@ -29,7 +29,9 @@ object PipelineStateSnapshotFactory {
                                     taskResults: Seq[TaskResult] = Seq.empty,
                                     pipelineNotificationFailures: Seq[PipelineNotificationFailure] = Seq.empty,
                                     eventListenerFailures: Seq[PramenEventListenerFailure] = Seq.empty,
-                                    customNotification: CustomNotification = CustomNotification(Seq.empty, Seq.empty)): PipelineStateSnapshot = {
+                                    customNotification: CustomNotification = CustomNotification(Seq.empty, Seq.empty),
+                                    jobsFinished: Int = 0,
+                                    jobsTotal: Int = 1): PipelineStateSnapshot = {
     PipelineStateSnapshot(pipelineInfo,
       batchId,
       isFinished,
@@ -39,7 +41,9 @@ object PipelineStateSnapshotFactory {
       taskResults,
       pipelineNotificationFailures,
       eventListenerFailures,
-      customNotification
+      customNotification,
+      jobsFinished,
+      jobsTotal
     )
   }
 }

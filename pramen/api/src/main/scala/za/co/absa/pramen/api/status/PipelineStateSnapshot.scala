@@ -28,5 +28,7 @@ case class PipelineStateSnapshot(
                                   taskResults: Seq[TaskResult],
                                   pipelineNotificationFailures: Seq[PipelineNotificationFailure],
                                   eventListenerFailures: Seq[PramenEventListenerFailure],
-                                  customNotification: CustomNotification
+                                  customNotification: CustomNotification,
+                                  jobsFinished: Int,
+                                  jobsTotal: Int
                                 )
