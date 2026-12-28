@@ -32,4 +32,6 @@ object Style {
   case object Exception extends Style
 
   case object Error extends Style
+
+  case object TechInfo extends Style
 }

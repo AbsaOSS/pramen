@@ -103,6 +103,7 @@ class TableBuilderHtml extends TableBuilder {
       case Style.Warning   => """ class="tdwarn""""
       case Style.Error     => """ class="tdred""""
       case Style.Exception => """ class="tderr""""
+      case Style.TechInfo  => """ class="tech-info""""
     }
   }
 

@@ -95,3 +95,8 @@
 .datagrid table tbody tr:last-child td {
     border-bottom: none;
 }
+
+.tech-info {
+    font-size: 11px;
+    color: #888888 !important;
+}

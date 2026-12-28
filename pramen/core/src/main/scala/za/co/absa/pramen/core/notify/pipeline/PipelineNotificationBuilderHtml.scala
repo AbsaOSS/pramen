@@ -31,7 +31,7 @@ import za.co.absa.pramen.core.state.PipelineStateImpl
 import za.co.absa.pramen.core.state.PipelineStateImpl.NOTIFICATION_STRICT_FAILURES_KEY
 import za.co.absa.pramen.core.utils.JvmUtils.getShortExceptionDescription
 import za.co.absa.pramen.core.utils.StringUtils.renderThrowable
-import za.co.absa.pramen.core.utils.{BuildPropertyUtils, ConfigUtils, StringUtils, TimeUtils}
+import za.co.absa.pramen.core.utils.{BuildPropertyUtils, ConfigUtils, JvmUtils, SparkUtils, StringUtils, TimeUtils}
 
 import java.time._
 import java.time.format.DateTimeFormatter
@@ -456,8 +456,7 @@ class PipelineNotificationBuilderHtml(implicit conf: Config) extends PipelineNot
       row.append(TextElement(task.runInfo.map(_.infoDate.toString).getOrElse("")))
 
       if (haveAdditionalPartitions) {
-        // Additional partitions are only supported for Parquet format
-        val additionalPartitions = if (task.taskDef.outputTable.format.isInstanceOf[DataFormat.Parquet] || task.taskDef.outputTable.format.isInstanceOf[DataFormat.Raw]) {
+        val additionalPartitions = if (!task.taskDef.outputTable.format.isTransient && !task.taskDef.outputTable.format.isInstanceOf[DataFormat.Null]) {
           task.taskDef.outputTable.additionalPartitions
         } else {
           ""
@@ -885,12 +884,30 @@ class PipelineNotificationBuilderHtml(implicit conf: Config) extends PipelineNot
 
   def renderSignature(builder: MessageBuilder): MessageBuilder = {
     if (customSignature.isEmpty) {
-      builder.withRawParagraph(
-        s"""Regards,<br>
-           |Pramen<br>
-           |version ${BuildPropertyUtils.instance.getFullVersion}
-           |""".stripMargin
-      )
+      val glueVersionOpt = SparkUtils.glueVersion
+      val glueJobIdOpt = SparkUtils.glueJobId
+
+      val glueJobIdTextElement = (glueVersionOpt, glueJobIdOpt) match {
+        case (Some(version), Some(jobId)) => TextElement(s"Glue $version. Job ID: <b>$jobId</b><br>\n", Style.TechInfo)
+        case (Some(version), None)        => TextElement(s"Glue $version.<br>\n", Style.TechInfo)
+        case (None, Some(jobId))          => TextElement(s"Glue Job ID: <b>$jobId</b><br>\n", Style.TechInfo)
+        case _                            => TextElement("", Style.TechInfo)
+      }
+
+      val sparkVersion = SparkUtils.sparkVersion match {
+        case Some(v) => s"Spark $v, "
+        case None    => ""
+      }
+
+      val techInfo = TextElement(s"${sparkVersion}JVM: ${JvmUtils.jvmFullVersion}<br>\n", Style.TechInfo)
+
+      builder.withParagraph(Seq(
+        TextElement("Regards,<br>\n"),
+        TextElement("Pramen<br>\n"),
+        TextElement(s"Pramen version ${BuildPropertyUtils.instance.getFullVersion}<br>\n", Style.TechInfo),
+        glueJobIdTextElement,
+        techInfo
+      ))
     } else {
       builder.withParagraph(customSignature)
     }

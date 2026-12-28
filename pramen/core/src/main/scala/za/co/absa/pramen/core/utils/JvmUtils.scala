@@ -107,4 +107,23 @@ object JvmUtils {
     val digits = majorPortion.takeWhile(_.isDigit)
     if (digits.nonEmpty) digits.toInt else 5
   }
+
+  /**
+    * Returns a human-readable description of the JVM version, including the CPU architecture when available.
+    *
+    * The version is taken from the `java.vendor.version` system property if it is defined,
+    * otherwise it falls back to the `java.version` system property. If the `os.arch` system
+    * property is defined, the CPU architecture is appended in parentheses.
+    *
+    * @return A string containing the JVM version, optionally followed by the CPU architecture in parentheses.
+    */
+  lazy val jvmFullVersion: String = {
+    val cpuArchitecture = Option(System.getProperty("os.arch")).map(s => s" ($s)").getOrElse("")
+    val javaVendorVersion = System.getProperty("java.vendor.version")
+    val version = if (javaVendorVersion == null)
+      System.getProperty("java.version")
+    else
+      javaVendorVersion
+    s"$version$cpuArchitecture"
+  }
 }
