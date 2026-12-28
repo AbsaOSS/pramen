@@ -115,6 +115,7 @@ class MessageBuilderHtml(conf: Config) extends MessageBuilder {
       case Style.Warning   => ("""<span class="tdwarn">""", "</span>")
       case Style.Exception => ("""<span class="tdred">""", "</span>")
       case Style.Error     => ("""<span class="tderr">""", "</span>")
+      case Style.TechInfo  => ("""<span class="tech-info ">""", "</span>")
     }
     s"$styleOp${te.text}$styleCl"
   }

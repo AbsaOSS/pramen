@@ -17,6 +17,7 @@
 package za.co.absa.pramen.core.utils
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.typesafe.config.ConfigFactory
 import org.apache.hadoop.fs.{Path, PathFilter}
 import org.apache.spark.sql.catalyst.ScalaReflection
 import org.apache.spark.sql.expressions.UserDefinedFunction
@@ -48,9 +49,28 @@ object SparkUtils {
   val CHAR_VARCHAR_METADATA_KEY = "__CHAR_VARCHAR_TYPE_STRING"
   val COMMENT_METADATA_KEY = "comment"
   val ORIGINAL_NAME_METADATA_KEY = "original_name"
+  val GLUE_JOB_ID_KEY = "spark.glue.JOB_RUN_ID"
+  val GLUE_VERSION_KEY = "spark.glue.GLUE_VERSION"
 
   // This seems to be limitation for multiple catalogs, like Glue and Hive.
   val MAX_COMMENT_LENGTH = 255
+
+  /** Get Spark version, if available */
+  lazy val sparkVersion: Option[String] = {
+    SparkSession.getActiveSession.map(_.version)
+  }
+
+  /** Get Glue version, if available */
+  lazy val glueVersion: Option[String] = {
+    val conf = ConfigFactory.load()
+    ConfigUtils.getOptionString(conf, GLUE_VERSION_KEY)
+  }
+
+  /** Get Glue Job Id, if available */
+  lazy val glueJobId: Option[String] = {
+    val conf = ConfigFactory.load()
+    ConfigUtils.getOptionString(conf, GLUE_JOB_ID_KEY)
+  }
 
   /** Get Spark StructType from a case class. */
   def getStructType[T: TypeTag]: StructType = ScalaReflection.schemaFor[T].dataType.asInstanceOf[StructType]
