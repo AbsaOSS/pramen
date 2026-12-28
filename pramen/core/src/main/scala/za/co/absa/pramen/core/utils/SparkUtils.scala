@@ -55,9 +55,21 @@ object SparkUtils {
   // This seems to be limitation for multiple catalogs, like Glue and Hive.
   val MAX_COMMENT_LENGTH = 255
 
+  @volatile private var cachedSparkVersion: Option[String] = None
+
   /** Get Spark version, if available */
-  lazy val sparkVersion: Option[String] = {
-    SparkSession.getActiveSession.map(_.version)
+  def sparkVersion: Option[String] = {
+    cachedSparkVersion match {
+      case Some(v) => Option(v)
+      case None    =>
+        SparkSession.getActiveSession match {
+          case Some(spark) =>
+            val version = Option(spark.version)
+            cachedSparkVersion = version
+            version
+          case None => None
+        }
+    }
   }
 
   /** Get Glue version, if available */
