@@ -20,26 +20,64 @@ import za.co.absa.pramen.core.exceptions.ThreadStackTrace
 
 import java.lang.management.ManagementFactory
 import scala.collection.JavaConverters._
-import scala.compat.Platform.EOL
 import scala.util.Try
 
 object JvmUtils {
   // Caching JVM name. In some cases this method can take some time to complete.
   lazy val jvmName: String = ManagementFactory.getRuntimeMXBean.getName
 
+  private val MAX_SHORT_MESSAGE_NAME = 256
+
+  /**
+    * Builds a short, human-readable description of an exception, including up to two levels of its cause chain.
+    *
+    * The message of each exception in the chain is used, or the fully qualified class name if the message is `null`.
+    * Depending on the depth of the cause chain, the description has one of the following forms:
+    *  - `message` if the exception has no cause,
+    *  - `message (cause message)` if the exception has a cause without a further cause,
+    *  - `message (cause message caused by root cause message)` if the cause has its own cause.
+    *
+    * Causes deeper than two levels are not included. If the resulting description exceeds
+    * `MAX_SHORT_MESSAGE_NAME` characters, it is truncated to that length and suffixed with `...`.
+    *
+    * @param ex The exception to describe.
+    * @return A short description of the exception and its causes, truncated if it exceeds the maximum allowed length.
+    */
   def getShortExceptionDescription(ex: Throwable): String = {
-    if (ex.getCause == null) {
-      ex.getMessage
+    def getExceptionMessage(e: Throwable): String = {
+      if (e.getMessage == null)
+        e.getClass.getName
+      else
+        e.getMessage
+    }
+
+    val fullMessage = if (ex.getCause == null) {
+      getExceptionMessage(ex)
     } else {
       val cause = ex.getCause
       if (cause.getCause == null) {
-        s"${ex.getMessage} (${ex.getCause.getMessage})"
+        s"${getExceptionMessage(ex)} (${getExceptionMessage(ex.getCause)})"
       } else {
-        s"${ex.getMessage} (${cause.getMessage} caused by ${cause.getCause.getMessage})"
+        s"${getExceptionMessage(ex)} (${getExceptionMessage(cause)} caused by ${getExceptionMessage(cause.getCause)})"
       }
+    }
+    if (fullMessage.length > MAX_SHORT_MESSAGE_NAME) {
+      s"${fullMessage.take(MAX_SHORT_MESSAGE_NAME)}..."
+    } else {
+      fullMessage
     }
   }
 
+  /**
+    * Safely removes a previously registered JVM shutdown hook.
+    *
+    * Any exception thrown during removal is silently ignored. This includes
+    * `java.lang.IllegalStateException`, which is thrown when the JVM is already
+    * shutting down. The method can therefore be called at any point in the
+    * application lifecycle, including from within the shutdown sequence itself.
+    *
+    * @param hook The shutdown hook thread to unregister from the JVM runtime.
+    */
   def safeRemoveShutdownHook(hook: Thread): Unit = {
     Try {
       // Ignore runtime exceptions, including "java.lang.IllegalStateException: Shutdown in progress"
@@ -56,14 +94,9 @@ object JvmUtils {
   def getStackTraces: Seq[ThreadStackTrace] = {
     val stackTraces = Thread.getAllStackTraces.asScala
 
-    stackTraces.flatMap { case (t: Thread, s: Array[StackTraceElement]) =>
-      val containsSignalSource = s.exists(e => e.toString.contains("za.co.absa.pramen.core.utils.JvmUtils$.getStackTraces"))
-
-      if (!containsSignalSource && t.isDaemon) {
-        None
-      } else {
-        Option(ThreadStackTrace(t.getName, s))
-      }
+    val current = Thread.currentThread()
+    stackTraces.collect {
+      case (t, s) if t == current || !t.isDaemon => ThreadStackTrace(t.getName, s)
     }.toSeq
   }
 
@@ -85,19 +118,21 @@ object JvmUtils {
       case (threadStackTrace, index) =>
         val threadTitle = s"${threadTitlePadding}Thread $index (${threadStackTrace.threadName}): \n"
         val stackTrace = threadStackTrace.stackTrace
-        val stackTraceStr = s"""${stackTrace.map(s => s"$stackTracePadding$s").mkString("", EOL, EOL)}""".stripMargin
+        val stackTraceStr = s"""${stackTrace.map(s => s"$stackTracePadding$s").mkString("", "\n", "\n")}""".stripMargin
         threadTitle + stackTraceStr
     }.mkString("\n")
   }
 
   /**
-    * Determines the major version of the JVM currently in use.
+    * The major version number of the running JVM.
     *
-    * The major version is derived from the JVM's system property "java.version".
-    * For Java 8 and earlier, the version format follows the "1.x" scheme (e.g., "1.8").
-    * For Java 9 and later, the version directly reflects the major version (e.g., "9", "11").
+    * The value is derived from the `java.specification.version` system property, falling back to
+    * `java.version` if the former is not available. Both legacy version strings (e.g. "1.8", where
+    * the major version follows the "1." prefix) and modern version strings (e.g. "11", "17.0.2")
+    * are supported. Only the leading digits of the major portion are taken into account.
     *
-    * @return The major version of the JVM as a number.
+    * If neither system property is defined, or the major version cannot be parsed, the value
+    * defaults to 5.
     */
   lazy val jvmMajorVersion: Int = {
     val raw = sys.props.get("java.specification.version")

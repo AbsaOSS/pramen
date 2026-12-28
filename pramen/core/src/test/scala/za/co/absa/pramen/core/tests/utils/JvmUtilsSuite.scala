@@ -41,6 +41,12 @@ class JvmUtilsSuite extends AnyWordSpec {
 
       assert(actual == "Dummy1 (Dummy2 caused by Dummy3)")
     }
+
+    "work with an exception that has no message" in {
+      val actual = JvmUtils.getShortExceptionDescription(new RuntimeException(null, new RuntimeException(null, new RuntimeException())))
+
+      assert(actual == "java.lang.RuntimeException (java.lang.RuntimeException caused by java.lang.RuntimeException)")
+    }
   }
 
   "getStackTraces" should {
