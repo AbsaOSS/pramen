@@ -118,7 +118,7 @@ class PipelineNotificationBuilderHtmlSuite extends AnyWordSpec with TextComparis
 
       val actual = builder.renderBody()
         .split("\n")
-        .dropRight(5) // dropping lines that contain build version and timestamp
+        .dropRight(6) // dropping lines that contain build version and timestamp
         .mkString("\n")
 
       compareText(actual, expected)

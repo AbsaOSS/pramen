@@ -99,6 +99,11 @@
     border-bottom: none;
 }
 
+.tech-info {
+    font-size: 11px;
+    color: #888888;
+}
+
 </style>
 <body><p>Hi, user. This is a test.</p>
 
