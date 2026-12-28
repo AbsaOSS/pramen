@@ -83,4 +83,13 @@ class JvmUtilsSuite extends AnyWordSpec {
 
     assert(majorVersion > 5)
   }
+
+  "jvmFullVersion" should {
+    "return the full JVM version" in {
+      val version = JvmUtils.jvmFullVersion
+
+      println(version)
+      assert(version.nonEmpty)
+    }
+  }
 }

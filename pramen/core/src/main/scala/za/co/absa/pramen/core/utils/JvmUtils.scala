@@ -120,9 +120,15 @@ object JvmUtils {
   lazy val jvmFullVersion: String = {
     val cpuArchitecture = Option(System.getProperty("os.arch")).map(s => s" ($s)").getOrElse("")
     val javaVendorVersion = System.getProperty("java.vendor.version")
-    val version = if (javaVendorVersion == null)
-      System.getProperty("java.version")
-    else
+    val version = if (javaVendorVersion == null) {
+      val vendor = System.getProperty("java.vendor")
+      val version = Option(System.getProperty("java.version")).getOrElse("UNKNOWN")
+      if (vendor == null) {
+        version
+      } else {
+        s"$vendor $version"
+      }
+    } else
       javaVendorVersion
     s"$version$cpuArchitecture"
   }
