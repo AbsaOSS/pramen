@@ -177,16 +177,18 @@ class MetastorePersistenceIceberg(table: CatalogTable,
   }
 
   def addPartitionColumn(infoDate: LocalDate, df: DataFrame): DataFrame = {
-    partitionScheme match {
+    val dfWithMainPartition = partitionScheme match {
       case PartitionScheme.NotPartitioned =>
         df.drop(infoDateColumn)
           .select(lit(Date.valueOf(infoDate)).as(infoDateColumn) +: df.columns.map(col): _*)
       case _ =>
-        if (additionalPartitions.isEmpty)
-          df.withColumn(infoDateColumn, lit(Date.valueOf(infoDate)))
-        else {
-          MetastorePersistence.addAdditionalPartitionColumns(df.withColumn(infoDateColumn, lit(Date.valueOf(infoDate))), additionalPartitions)
-        }
+        df.withColumn(infoDateColumn, lit(Date.valueOf(infoDate)))
+    }
+
+    if (additionalPartitions.isEmpty)
+      dfWithMainPartition
+    else {
+      MetastorePersistence.addAdditionalPartitionColumns(dfWithMainPartition, additionalPartitions)
     }
   }
 }
