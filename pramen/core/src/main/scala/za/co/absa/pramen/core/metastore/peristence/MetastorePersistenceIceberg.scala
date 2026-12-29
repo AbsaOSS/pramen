@@ -226,11 +226,13 @@ object MetastorePersistenceIceberg {
   private[core] def getWhereConditionFilterForPartition(additionalPartitions: String): Column = {
     if (additionalPartitions.nonEmpty) {
       additionalPartitions.split('/').filter(_.nonEmpty).map{ expr =>
-        val tokens = expr.split('=')
-        if (tokens.length < 2) {
+        // Split only on the first '=' so that the value is preserved verbatim (including any
+        // trailing or embedded '=' characters), matching how partition values are written.
+        val tokens = expr.split("=", 2)
+        if (tokens.length < 2 || tokens(1).isEmpty) {
           throw new IllegalArgumentException(s"Invalid partition path syntax: '$expr' in additional_partitions='$additionalPartitions'")
         }
-        val (column, value) = (tokens(0), tokens.drop(1).mkString("="))
+        val (column, value) = (tokens(0), tokens(1))
         val isNumeric = value.nonEmpty && value.forall(c => c >= '0' && c <= '9')
         if (isNumeric) {
           col(column) === lit(value.toInt)
