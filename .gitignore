@@ -37,3 +37,7 @@ spark-warehouse
 application.conf
 .gitsecret/keys/random_seed
 !*.secret
+
+# Other
+*.sc
+*.keytab

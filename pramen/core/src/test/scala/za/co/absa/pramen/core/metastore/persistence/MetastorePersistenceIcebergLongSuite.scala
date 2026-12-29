@@ -223,6 +223,46 @@ class MetastorePersistenceIcebergLongSuite extends AnyWordSpec
 
         compareText(actual1, expected1)
       }
+
+      "support inner partitions for tables partitioned by generated columns" in {
+        val expected1 =
+          """[ {
+            |  "a" : "A",
+            |  "b" : 1,
+            |  "info_date" : "2021-10-12",
+            |  "enceladus_info_version" : 1
+            |}, {
+            |  "a" : "B",
+            |  "b" : 2,
+            |  "info_date" : "2021-10-12",
+            |  "enceladus_info_version" : 1
+            |}, {
+            |  "a" : "C",
+            |  "b" : 3,
+            |  "info_date" : "2021-10-12",
+            |  "enceladus_info_version" : 1
+            |} ]""".stripMargin
+
+        val tableName = "mt_iceberg_part_table6" + Math.abs(Random.nextInt()).toString
+        val mt = getIcebergMtPersistence(Query.Table(tableName), PartitionScheme.PartitionByMonth("month", "year"), additionalPartitions = "enceladus_info_version=1")
+        val infoDate = LocalDate.of(2021, 10, 12)
+        val df = List(("A", 1), ("B", 2), ("C", 3)).toDF("a", "b")
+
+        mt.saveTable(infoDate, df, Some(3))
+
+        val df1 = mt.loadTable(Some(infoDate), Some(infoDate))
+
+        val actual1 = SparkUtils.dataFrameToJson(df1.orderBy("a"))
+
+        compareText(actual1, expected1)
+
+        val partitions = getTablePartitions(tableName)
+
+        assert(partitions.length == 2)
+
+        assert(partitions.head == "info_date_year")
+        assert(partitions(1) == "info_date_month")
+      }
     }
   }
 
