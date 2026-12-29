@@ -19,12 +19,13 @@ package za.co.absa.pramen.core.metastore.persistence
 import org.apache.hadoop.fs.Path
 import org.apache.iceberg.Table
 import org.apache.iceberg.hadoop.HadoopTables
+import org.apache.spark.sql.functions._
 import org.scalatest.Assertion
 import org.scalatest.wordspec.AnyWordSpec
 import za.co.absa.pramen.api.{CatalogTable, DataFormat, PartitionScheme, Query}
 import za.co.absa.pramen.core.base.SparkTestIcebergBase
 import za.co.absa.pramen.core.fixtures.{TempDirFixture, TextComparisonFixture}
-import za.co.absa.pramen.core.metastore.peristence.MetastorePersistence
+import za.co.absa.pramen.core.metastore.peristence.{MetastorePersistence, MetastorePersistenceIceberg}
 import za.co.absa.pramen.core.mocks.MetaTableFactory
 
 import java.time.LocalDate
@@ -188,6 +189,30 @@ class MetastorePersistenceIcebergLongSuite extends AnyWordSpec
         spark.sql(s"DELETE FROM $tableName").count()
         spark.sql(s"DROP TABLE IF EXISTS $tableName").count()
       }
+    }
+  }
+
+  "getWhereConditionFilterForPartition" should {
+    "do nothing if additional partitions is empty" in {
+      assert(MetastorePersistenceIceberg.getWhereConditionFilterForPartition("") == lit(true))
+    }
+
+    "add a where condition" in {
+      val actual = MetastorePersistenceIceberg.getWhereConditionFilterForPartition("info_version=2/country=za")
+      assert(actual == (col("info_version") === lit(2) && col("country") === lit("za")))
+    }
+
+    "add support for equals sign" in {
+      val actual = MetastorePersistenceIceberg.getWhereConditionFilterForPartition("info_version=2=2")
+      assert(actual == (col("info_version") === lit("2=2")))
+    }
+
+    "throw an exception on incorrect partition syntax" in {
+      val ex = intercept[IllegalArgumentException] {
+        MetastorePersistenceIceberg.getWhereConditionFilterForPartition("info_version=2/country")
+      }
+
+      assert(ex.getMessage.contains("Invalid partition path syntax: 'country' in additional_partitions='info_version=2/country'"))
     }
   }
 

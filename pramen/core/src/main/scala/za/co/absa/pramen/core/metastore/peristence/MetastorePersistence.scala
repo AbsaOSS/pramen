@@ -113,15 +113,13 @@ object MetastorePersistence {
     } else {
       additionalPartitionValues.foldLeft(df) { case (dfAcc, (colName, colValue)) =>
         if (dfAcc.schema.fields.exists(_.name.equalsIgnoreCase(colName))) {
-          log.warn(s"Partition column $colName is duplicated in data itself.")
-          dfAcc
+          log.warn(s"Partition column $colName is duplicated in data itself. It will be rewritten with $colName = '$colValue'")
+        }
+        val isNumeric = colValue.nonEmpty && colValue.forall(c => c >= '0' && c <= '9')
+        if (isNumeric) {
+          dfAcc.withColumn(colName, lit(colValue).cast(IntegerType))
         } else {
-          val isNumeric = colValue.nonEmpty && colValue.forall(c => c >= '0' && c <= '9')
-          if (isNumeric) {
-            dfAcc.withColumn(colName, lit(colValue).cast(IntegerType))
-          } else {
-            dfAcc.withColumn(colName, lit(colValue).cast(StringType))
-          }
+          dfAcc.withColumn(colName, lit(colValue).cast(StringType))
         }
       }
     }

@@ -227,10 +227,10 @@ object MetastorePersistenceIceberg {
     if (additionalPartitions.nonEmpty) {
       additionalPartitions.split('/').filter(_.nonEmpty).map{ expr =>
         val tokens = expr.split('=')
-        if (tokens.length != 2) {
+        if (tokens.length < 2) {
           throw new IllegalArgumentException(s"Invalid partition path syntax: '$expr' in additional_partitions='$additionalPartitions'")
         }
-        val (column, value) = (tokens(0), tokens(1))
+        val (column, value) = (tokens(0), tokens.drop(1).mkString("="))
         val isNumeric = value.nonEmpty && value.forall(c => c >= '0' && c <= '9')
         if (isNumeric) {
           col(column) === lit(value.toInt)

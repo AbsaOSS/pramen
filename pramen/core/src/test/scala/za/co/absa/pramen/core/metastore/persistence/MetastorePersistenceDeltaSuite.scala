@@ -30,6 +30,23 @@ class MetastorePersistenceDeltaSuite extends AnyWordSpec {
       assert(actual == " AND info_version = 2 AND country = 'za'")
     }
 
+    "add support for equals sign" in {
+      val actual = MetastorePersistenceDelta.getWhereConditionForOverwrite("info_version=2=2")
+      assert(actual == " AND info_version = '2=2'")
+    }
+
+    "add support for single quote sign" in {
+      val actual = MetastorePersistenceDelta.getWhereConditionForOverwrite("info_version=O'Brien")
+      assert(actual == " AND info_version = 'O''Brien'")
+    }
+
+    "throw an exception on invalid additionalPartitons syntax" in {
+      val ex = intercept[IllegalArgumentException] {
+        MetastorePersistenceDelta.getWhereConditionForOverwrite("/")
+      }
+      assert(ex.getMessage.contains("Invalid partition path syntax in additional_partitions='/'"))
+    }
+
     "throw an exception on incorrect partition syntax" in {
       val ex = intercept[IllegalArgumentException] {
         MetastorePersistenceDelta.getWhereConditionForOverwrite("info_version=2/country")
