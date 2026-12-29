@@ -255,17 +255,24 @@ object MetastorePersistenceDelta {
 
   private[core] def getWhereConditionForOverwrite(additionalPartitions: String): String = {
     if (additionalPartitions.nonEmpty) {
-      additionalPartitions.split('/').filter(_.nonEmpty).map{ expr =>
+      val split = additionalPartitions.split('/')
+      if (split.isEmpty)
+        throw new IllegalArgumentException(s"Invalid partition path syntax in additional_partitions='$additionalPartitions'")
+      split.filter(_.nonEmpty).map{ expr =>
         val tokens = expr.split('=')
-        if (tokens.length != 2) {
+        if (tokens.length < 2) {
           throw new IllegalArgumentException(s"Invalid partition path syntax: '$expr' in additional_partitions='$additionalPartitions'")
         }
-        val (col, value) = (tokens(0), tokens(1))
+        val (col, value) = (tokens(0), tokens.drop(1).mkString("="))
         val isNumeric = value.nonEmpty && value.forall(c => c >= '0' && c <= '9')
         if (isNumeric) {
           s"$col = $value"
         } else {
-          s"$col = '$value'"
+          if (value.contains('\'')) {
+            val escapedValue = value.replace("'", "''")
+            s"$col = '$escapedValue'"
+          } else
+            s"$col = '$value'"
         }
       }.mkString(" AND ", " AND ", "")
     } else {

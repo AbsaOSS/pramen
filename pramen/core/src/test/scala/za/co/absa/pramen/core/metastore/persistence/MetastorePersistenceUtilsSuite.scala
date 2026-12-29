@@ -122,5 +122,13 @@ class MetastorePersistenceUtilsSuite extends AnyWordSpec with SparkTestBase with
       assert(df.schema.fields.map(_.name) sameElements Array("a", "b", "info_version"))
       assert(df.schema.fields.map(_.dataType) sameElements Array(StringType, IntegerType, IntegerType))
     }
+
+    "overwrite data columns" in {
+      val df = MetastorePersistence.addAdditionalPartitionColumns(exampleDf, "b=4")
+
+      val dfOnlyB4Left = df.select("b").distinct()
+
+      assert(dfOnlyB4Left.collect().map(_.getInt(0)).toSet == Set(4))
+    }
   }
 }
