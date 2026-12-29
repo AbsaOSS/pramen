@@ -18,7 +18,7 @@ import sbt.*
 
 object Versions {
   val defaultSparkVersionForScala212 = "3.5.5"
-  val defaultSparkVersionForScala213 = "4.1.2"
+  val defaultSparkVersionForScala213 = "4.1.4"
 
   val typesafeConfigVersion = "1.4.9"
   val postgreSqlDriverVersion = "42.7.15"

@@ -23,12 +23,12 @@ jobs:
       fail-fast: false
       matrix:
         scala: [2.12.21, 2.13.18]
-        spark: [3.5.5, 4.1.2]
+        spark: [3.5.5, 4.1.4]
         exclude:
           - scala: 2.13.18
             spark: 3.5.5
           - scala: 2.12.21
-            spark: 4.1.2
+            spark: 4.1.4
     name: Test Spark ${{matrix.spark}} on Scala ${{matrix.scala}}
     steps:
       - name: Checkout code
