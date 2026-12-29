@@ -785,6 +785,34 @@ class MetastorePersistenceSuite extends AnyWordSpec with SparkTestBase with Temp
     compareText(actual3, expected3)
   }
 
+  def testInnerPartitionsWithQuotes(mtp1: MetastorePersistence): Assertion = {
+    val expected1 =
+      """[ {
+        |  "a" : "A",
+        |  "b" : 1,
+        |  "info_date" : "2021-10-12",
+        |  "owner" : "O'Brien"
+        |}, {
+        |  "a" : "B",
+        |  "b" : 2,
+        |  "info_date" : "2021-10-12",
+        |  "owner" : "O'Brien"
+        |}, {
+        |  "a" : "C",
+        |  "b" : 3,
+        |  "info_date" : "2021-10-12",
+        |  "owner" : "O'Brien"
+        |} ]""".stripMargin
+
+    mtp1.saveTable(infoDate, getDf, Some(3))
+
+    val df1 = mtp1.loadTable(Some(infoDate), Some(infoDate))
+
+    val actual1 = SparkUtils.dataFrameToJson(df1.orderBy("a"))
+
+    compareText(actual1, expected1)
+  }
+
   "apply()" should {
     "create a persistence from config" in {
       withTempDirectory("mt_persist") { tempDir =>
@@ -869,6 +897,13 @@ class MetastorePersistenceSuite extends AnyWordSpec with SparkTestBase with Temp
           val mtp1 = getParquetMtPersistence(tempDir, pathSuffix = "a/b/c/d", additionalPartitions = "info_version=1/country=za")
           val mtp2 = getParquetMtPersistence(tempDir, pathSuffix = "a/b/c/d", additionalPartitions = "info_version=2/country=gh")
           testInnerPartitions(mtp1, mtp2)
+        }
+      }
+
+      "support inner partitions with quotes" in {
+        withTempDirectory("mt_persist") { tempDir =>
+          val mtp1 = getParquetMtPersistence(tempDir, pathSuffix = "a/b/c/d", additionalPartitions = "owner=O'Brien")
+          testInnerPartitionsWithQuotes(mtp1)
         }
       }
 
@@ -1039,6 +1074,21 @@ class MetastorePersistenceSuite extends AnyWordSpec with SparkTestBase with Temp
       "supports path creation" in {
         withTempDirectory("mt_persist") { tempDir =>
           testPathCreation(getDeltaMtPersistence(tempDir, pathSuffix = "a/b/c/d"))
+        }
+      }
+
+      "support inner partitions" in {
+        withTempDirectory("mt_persist") { tempDir =>
+          val mtp1 = getParquetMtPersistence(tempDir, pathSuffix = "a/b/c/d", additionalPartitions = "info_version=1/country=za")
+          val mtp2 = getParquetMtPersistence(tempDir, pathSuffix = "a/b/c/d", additionalPartitions = "info_version=2/country=gh")
+          testInnerPartitions(mtp1, mtp2)
+        }
+      }
+
+      "support inner partitions with quotes" in {
+        withTempDirectory("mt_persist") { tempDir =>
+          val mtp1 = getParquetMtPersistence(tempDir, pathSuffix = "a/b/c/d", additionalPartitions = "owner=O'Brien")
+          testInnerPartitionsWithQuotes(mtp1)
         }
       }
     }

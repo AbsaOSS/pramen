@@ -27,6 +27,7 @@ import za.co.absa.pramen.core.base.SparkTestIcebergBase
 import za.co.absa.pramen.core.fixtures.{TempDirFixture, TextComparisonFixture}
 import za.co.absa.pramen.core.metastore.peristence.{MetastorePersistence, MetastorePersistenceIceberg}
 import za.co.absa.pramen.core.mocks.MetaTableFactory
+import za.co.absa.pramen.core.utils.SparkUtils
 
 import java.time.LocalDate
 import scala.collection.JavaConverters._
@@ -189,6 +190,39 @@ class MetastorePersistenceIcebergLongSuite extends AnyWordSpec
         spark.sql(s"DELETE FROM $tableName").count()
         spark.sql(s"DROP TABLE IF EXISTS $tableName").count()
       }
+
+      "support inner partitions with quotes" in {
+        val expected1 =
+          """[ {
+            |  "a" : "A",
+            |  "b" : 1,
+            |  "info_date" : "2021-10-12",
+            |  "owner" : "O'Brien"
+            |}, {
+            |  "a" : "B",
+            |  "b" : 2,
+            |  "info_date" : "2021-10-12",
+            |  "owner" : "O'Brien"
+            |}, {
+            |  "a" : "C",
+            |  "b" : 3,
+            |  "info_date" : "2021-10-12",
+            |  "owner" : "O'Brien"
+            |} ]""".stripMargin
+
+        val tableName = "mt_iceberg_part_table6" + Math.abs(Random.nextInt()).toString
+        val mt = getIcebergMtPersistence(Query.Table(tableName), PartitionScheme.Overwrite, additionalPartitions = "owner=O'Brien")
+        val infoDate = LocalDate.of(2021, 10, 12)
+        val df = List(("A", 1), ("B", 2), ("C", 3)).toDF("a", "b")
+
+        mt.saveTable(infoDate, df, Some(3))
+
+        val df1 = mt.loadTable(Some(infoDate), Some(infoDate))
+
+        val actual1 = SparkUtils.dataFrameToJson(df1.orderBy("a"))
+
+        compareText(actual1, expected1)
+      }
     }
   }
 
@@ -205,6 +239,11 @@ class MetastorePersistenceIcebergLongSuite extends AnyWordSpec
     "add support for equals sign" in {
       val actual = MetastorePersistenceIceberg.getWhereConditionFilterForPartition("info_version=2=2")
       assert(actual == (col("info_version") === lit("2=2")))
+    }
+
+    "add support for equals sign at the end" in {
+      val actual = MetastorePersistenceIceberg.getWhereConditionFilterForPartition("info_version=2=2=")
+      assert(actual == (col("info_version") === lit("2=2=")))
     }
 
     "throw an exception on incorrect partition syntax" in {
@@ -242,11 +281,13 @@ class MetastorePersistenceIcebergLongSuite extends AnyWordSpec
   }
 
   def getIcebergMtPersistence(query: Query,
-                              partitionScheme: PartitionScheme = PartitionScheme.PartitionByDay): MetastorePersistence = {
+                              partitionScheme: PartitionScheme = PartitionScheme.PartitionByDay,
+                              additionalPartitions: String = ""): MetastorePersistence = {
     val catalogTable = CatalogTable(None, None, query.query)
     val mt = MetaTableFactory.getDummyMetaTable(name = "table1",
       format = DataFormat.Iceberg(catalogTable, None),
       partitionScheme = partitionScheme,
+      additionalPartitions = additionalPartitions,
       infoDateColumn = "info_date"
     )
 

@@ -35,6 +35,11 @@ class MetastorePersistenceDeltaSuite extends AnyWordSpec {
       assert(actual == " AND info_version = '2=2'")
     }
 
+    "add support for equals sign at the end" in {
+      val actual = MetastorePersistenceDelta.getWhereConditionForOverwrite("info_version=2=2=")
+      assert(actual == " AND info_version = '2=2='")
+    }
+
     "add support for single quote sign" in {
       val actual = MetastorePersistenceDelta.getWhereConditionForOverwrite("info_version=O'Brien")
       assert(actual == " AND info_version = 'O''Brien'")
