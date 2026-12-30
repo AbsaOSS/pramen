@@ -39,7 +39,7 @@ import za.co.absa.pramen.core.metastore.peristence.{TransientJobManager, Transie
 import za.co.absa.pramen.core.notify.PipelineNotificationTargetFactory
 import za.co.absa.pramen.core.notify.pipeline.{PipelineNotification, PipelineNotificationEmail}
 import za.co.absa.pramen.core.pipeline.PipelineDef._
-import za.co.absa.pramen.core.utils.{ConfigUtils, JvmUtils, SparkUtils, TimeUtils}
+import za.co.absa.pramen.core.utils.{BuildPropertyUtils, ConfigUtils, JvmUtils, SparkUtils, TimeUtils}
 
 import java.time.Instant
 import java.util.UUID
@@ -570,9 +570,11 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
       }
     }
 
+
     val sparkVersion = SparkUtils.sparkVersion
-    val jvmVersion = Option(JvmUtils.jvmVendorVersion)
+    val jvmVersion = Option(JvmUtils.jvmVersion)
     val cpuArchitecture = JvmUtils.cpuArchitecture
+    val pramenVersion = Option(BuildPropertyUtils.instance.getFullVersion)
 
     journalOpt.foreach { journal =>
       val execution = Execution(
@@ -601,6 +603,7 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
         Option(notSkippedTasks),
         numberOfRecordsIngested,
         maxNumberOfColumns,
+        pramenVersion,
         jvmVersion,
         sparkVersion,
         cpuArchitecture,

@@ -161,7 +161,8 @@ class PramenDb(val jdbcConfig: JdbcConfig,
     }
 
     if (dbVersion >= 10 && dbVersion < 16) {
-      addColumn(executionsTable.records.baseTableRow.tableName, "jvm_version", "varchar(128)")
+      addColumn(executionsTable.records.baseTableRow.tableName, "pramen_version", "varchar(64)")
+      addColumn(executionsTable.records.baseTableRow.tableName, "jvm_version", "varchar(64)")
       addColumn(executionsTable.records.baseTableRow.tableName, "spark_version", "varchar(128)")
       addColumn(executionsTable.records.baseTableRow.tableName, "cpu_architecture", "varchar(64)")
     }
@@ -188,7 +189,11 @@ class PramenDb(val jdbcConfig: JdbcConfig,
         ).execute()
     } catch {
       case NonFatal(ex) =>
-        throw new RuntimeException(s"Unable to add column: '$columnName $columnType' to table: '$table 'for the url: $activeUrl", ex)
+        val msg = Option(ex.getMessage).getOrElse("")
+        if (msg.contains("already exists") || msg.contains("duplicate"))
+          log.error(s"Attempt to create column '$table.$columnName' that already exists", ex)
+        else
+          throw new RuntimeException(s"Unable to add column: '$columnName $columnType' to table: '$table 'for the url: $activeUrl", ex)
     }
   }
 

@@ -289,6 +289,8 @@ object AppRunner {
   }
 
   private[core] def setExecutionAdditionalProperties(implicit spark: SparkSession, state: PipelineState): Unit = {
+    state.setExecutionAdditionalOption("jvm_vendor_version", JvmUtils.jvmVendorVersion)
+
     spark.conf.getOption("spark.glue.JOB_RUN_ID").foreach { glueId =>
       state.setComputeEngineId(glueId)
     }
