@@ -80,8 +80,7 @@ class OrchestratorImpl extends Orchestrator {
         dependencyResolver.setLazyTable(j.taskDef.outputTable.name, isLazy = true)
     }
 
-    var totalNumberOfJobs = jobs.count(!_.taskDef.outputTable.format.isLazy)
-    var finishedJobs = 0
+    val totalNumberOfJobs = jobs.count(!_.taskDef.outputTable.format.isLazy)
     state.setTotalNumberOfJobs(totalNumberOfJobs)
 
     jobs.foreach { j =>
@@ -120,12 +119,11 @@ class OrchestratorImpl extends Orchestrator {
         val isLazy = finishedJob.outputTable.format.isLazy
 
         if (!isLazy) {
-          finishedJobs += 1
-          state.setNumberOfFinishedJobs(finishedJobs)
+          state.registerFinishedJob()
         }
 
         if (!hasAnotherUnfinishedJob || !isSucceeded) {
-          updateDependencyResolver(dependencyResolver, finishedJob, isSucceeded, isLazy, totalNumberOfJobs, finishedJobs)
+          updateDependencyResolver(dependencyResolver, finishedJob, isSucceeded, isLazy, state.getTotalNumberOfJobs, state.getNumberOfFinishedJobs)
         }
 
         state.addTaskCompletion(taskResults)
@@ -173,7 +171,7 @@ class OrchestratorImpl extends Orchestrator {
       }
     }
 
-    state.setNumberOfFinishedJobs(totalNumberOfJobs)
+    state.setNumberOfFinishedJobs(state.getTotalNumberOfJobs)
 
     pendingJobs.foreach(job => {
       log.warn(s"$WARNING Job '${job.name}' outputting to '${job.outputTable.name}' is SKIPPED.")

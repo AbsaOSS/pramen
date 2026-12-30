@@ -327,6 +327,10 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
 
   override def setNumberOfFinishedJobs(count: Int): Unit = jobsFinished = count
 
+  override def registerFinishedJob(): Unit = {
+    jobsFinished += 1
+  }
+
   override def registerFinishedLazyTask(): Unit = synchronized {
     jobsTotal += 1
     jobsFinished += 1
