@@ -151,10 +151,11 @@ class JournalDynamoDB private (
     itemBuilder += (JournalDynamoDB.ATTR_EXEC_NUMBER_OF_ATTEMPTS -> AttributeValue.builder().s(execution.numberOfAttempts.toString).build())
     execution.failureReason.foreach(v => itemBuilder += (JournalDynamoDB.ATTR_EXEC_FAILURE_REASON -> AttributeValue.builder().s(v).build()))
     execution.numberOfTasksCompleted.foreach(v => itemBuilder += (JournalDynamoDB.ATTR_NUMBER_OF_TASKS_COMPLETED -> AttributeValue.builder().n(v.toString).build()))
-    execution.numberOfRecordsIngested.foreach(v => itemBuilder += (JournalDynamoDB.ATTR_EXEC_NUMBER_OR_RECORDS_INGESTED -> AttributeValue.builder().n(v.toString).build()))
+    execution.numberOfRecordsIngested.foreach(v => itemBuilder += (JournalDynamoDB.ATTR_EXEC_NUMBER_OF_RECORDS_INGESTED -> AttributeValue.builder().n(v.toString).build()))
     execution.maxNumberOfColumns.foreach(v => itemBuilder += (JournalDynamoDB.ATTR_EXEC_MAX_NUMBER_OF_COLUMNS -> AttributeValue.builder().n(v.toString).build()))
     execution.additionalOptions.foreach(v => itemBuilder += (JournalDynamoDB.ATTR_EXEC_ADDITIONAL_OPTIONS -> AttributeValue.builder().s(v).build()))
     execution.additionalPartitions.foreach(v => itemBuilder += (JournalDynamoDB.ATTR_EXEC_ADDITIONAL_PARTITIONS -> AttributeValue.builder().s(v).build()))
+    execution.pramenVersion.foreach(v => itemBuilder += (JournalDynamoDB.ATTR_EXEC_PRAMEN_VERSION -> AttributeValue.builder().s(v).build()))
     execution.jvmVersion.foreach(v => itemBuilder += (JournalDynamoDB.ATTR_EXEC_JVM_VERSION -> AttributeValue.builder().s(v).build()))
     execution.sparkVersion.foreach(v => itemBuilder += (JournalDynamoDB.ATTR_EXEC_SPARK_VERSION -> AttributeValue.builder().s(v).build()))
     execution.cpuArchitecture.foreach(v => itemBuilder += (JournalDynamoDB.ATTR_EXEC_CPU_ARCHITECTURE -> AttributeValue.builder().s(v).build()))
@@ -386,10 +387,11 @@ object JournalDynamoDB {
   val ATTR_EXEC_NUMBER_OF_ATTEMPTS = "number_of_attempts"
   val ATTR_EXEC_FAILURE_REASON = "failure_reason"
   val ATTR_NUMBER_OF_TASKS_COMPLETED = "number_of_tasks_completed"
-  val ATTR_EXEC_NUMBER_OR_RECORDS_INGESTED = "number_of_records_ingested"
+  val ATTR_EXEC_NUMBER_OF_RECORDS_INGESTED = "number_of_records_ingested"
   val ATTR_EXEC_MAX_NUMBER_OF_COLUMNS = "max_number_of_columns"
   val ATTR_EXEC_ADDITIONAL_PARTITIONS = "additional_partitions"
   val ATTR_EXEC_ADDITIONAL_OPTIONS = "additional_options"
+  val ATTR_EXEC_PRAMEN_VERSION = "pramen_version"
   val ATTR_EXEC_JVM_VERSION = "jvm_version"
   val ATTR_EXEC_SPARK_VERSION = "spark_version"
   val ATTR_EXEC_CPU_ARCHITECTURE = "cpu_architecture"

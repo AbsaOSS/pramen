@@ -143,20 +143,8 @@ object JvmUtils {
     if (digits.nonEmpty) digits.toInt else 5
   }
 
-  /**
-    * Returns a human-readable description of the JVM version, including the CPU architecture when available.
-    *
-    * The version is taken from the `java.vendor.version` system property if it is defined,
-    * otherwise it falls back to the `java.version` system property. If the `os.arch` system
-    * property is defined, the CPU architecture is appended in parentheses.
-    *
-    * @return A string containing the JVM version, optionally followed by the CPU architecture in parentheses.
-    */
-  lazy val jvmFullVersion: String = {
-    val cpu = cpuArchitecture.map(s => s" ($s)").getOrElse("")
-    val version = jvmVendorVersion
-    s"$version$cpu"
-  }
+  /** Returns JVM version */
+  lazy val jvmVersion: String = Option(System.getProperty("java.version")).getOrElse("UNKNOWN")
 
   /**
     * Returns a human-readable description of the JVM version.
@@ -178,6 +166,21 @@ object JvmUtils {
       }
     } else
       javaVendorVersion
+  }
+
+  /**
+    * Returns a human-readable description of the JVM version, including the CPU architecture when available.
+    *
+    * The version is taken from the `java.vendor.version` system property if it is defined,
+    * otherwise it falls back to the `java.version` system property. If the `os.arch` system
+    * property is defined, the CPU architecture is appended in parentheses.
+    *
+    * @return A string containing the JVM version, optionally followed by the CPU architecture in parentheses.
+    */
+  lazy val jvmFullVersion: String = {
+    val cpu = cpuArchitecture.map(s => s" ($s)").getOrElse("")
+    val version = jvmVendorVersion
+    s"$version$cpu"
   }
 
   /** The CPU architecture of the machine running the JVM, as reported by the `os.arch` system property. */
