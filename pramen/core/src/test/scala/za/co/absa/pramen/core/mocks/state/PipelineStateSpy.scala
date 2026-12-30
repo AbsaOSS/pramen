@@ -129,6 +129,10 @@ class PipelineStateSpy extends PipelineState {
 
   override def setNumberOfFinishedJobs(count: Int): Unit = jobsFinished = count
 
+  override def registerFinishedJob(): Unit = {
+    jobsFinished += 1
+  }
+
   override def registerFinishedLazyTask(): Unit = {
     jobsFinished += 1
     jobsTotal += 1
