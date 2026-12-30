@@ -319,10 +319,18 @@ class PipelineStateImpl(implicit conf: Config, notificationBuilder: Notification
     maxNumberOfColumns = Option(Math.max(maxNumberOfColumns.getOrElse(0L), count))
   }
 
+  override def getTotalNumberOfJobs: Int = jobsTotal
+
   override def setTotalNumberOfJobs(count: Int): Unit = jobsTotal = count
+
+  override def getNumberOfFinishedJobs: Int = jobsFinished
 
   override def setNumberOfFinishedJobs(count: Int): Unit = jobsFinished = count
 
+  override def registerFinishedLazyTask(): Unit = synchronized {
+    jobsTotal += 1
+    jobsFinished += 1
+  }
 
   override def addTaskCompletion(statuses: Seq[TaskResult]): Unit = synchronized {
     ensureOpened()

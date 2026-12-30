@@ -53,9 +53,15 @@ trait PipelineState extends AutoCloseable {
 
   def setNumberOfRecordsIngested(count: Long): Unit
 
+  def getTotalNumberOfJobs: Int
+
   def setTotalNumberOfJobs(count: Int): Unit
 
+  def getNumberOfFinishedJobs: Int
+
   def setNumberOfFinishedJobs(count: Int): Unit
+
+  def registerFinishedLazyTask(): Unit
 
   def addNumberOfRecordsIngested(count: Long): Unit
 
