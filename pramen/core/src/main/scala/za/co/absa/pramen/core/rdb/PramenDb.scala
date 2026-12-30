@@ -137,7 +137,7 @@ class PramenDb(val jdbcConfig: JdbcConfig,
       addColumn(executionsTable.records.baseTableRow.tableName, "number_of_tasks_completed", "bigint")
     }
 
-    if (0 < dbVersion && dbVersion < 12) {
+    if (dbVersion > 0 && dbVersion < 12) {
       alterColumn(bookkeepingTable.records.baseTableRow.tableName, "watcher_table_name", "varchar(255)", nullable = false)
       alterColumn(offsetTable.records.baseTableRow.tableName, "table_name", "varchar(600)", nullable = false)
       alterColumn(journalTable.records.baseTableRow.tableName, "watcher_table_name", "varchar(255)", nullable = false)
@@ -149,15 +149,21 @@ class PramenDb(val jdbcConfig: JdbcConfig,
       initTable(bulkLoadStateTable.records.schema)
     }
 
-    if (0 < dbVersion && dbVersion < 14) {
+    if (dbVersion > 0 && dbVersion < 14) {
       addColumn(journalTable.records.baseTableRow.tableName, "additional_partitions", "varchar(255)")
       if (dbVersion >= 10) {
         addColumn(executionsTable.records.baseTableRow.tableName, "additional_partitions", "varchar(255)")
       }
     }
 
-    if (0 < dbVersion && dbVersion < 15) {
+    if (dbVersion > 0 && dbVersion < 15) {
       addColumn(journalTable.records.baseTableRow.tableName, "task_id", "varchar(40)")
+    }
+
+    if (dbVersion >= 10 && dbVersion < 16) {
+      addColumn(executionsTable.records.baseTableRow.tableName, "jvm_version", "varchar(128)")
+      addColumn(executionsTable.records.baseTableRow.tableName, "spark_version", "varchar(128)")
+      addColumn(executionsTable.records.baseTableRow.tableName, "cpu_architecture", "varchar(64)")
     }
   }
 
@@ -235,7 +241,7 @@ object PramenDb {
   private val log = LoggerFactory.getLogger(this.getClass.getName.stripSuffix("$"))
   private val conf = Pramen.getConfig
 
-  val MODEL_VERSION = 15
+  val MODEL_VERSION = 16
   val DEFAULT_RETRIES: Int = conf.getInt("pramen.internal.connection.retries.default")
   val BACKOFF_MIN_MS: Int = conf.getInt("pramen.internal.connection.backoff.min.ms")
   val BACKOFF_MAX_MS: Int = conf.getInt("pramen.internal.connection.backoff.max.ms")

@@ -98,4 +98,22 @@ class JvmUtilsSuite extends AnyWordSpec {
       assert(version.nonEmpty)
     }
   }
+
+  "jvmVendorVersion" should {
+    "return the full JVM version" in {
+      val version = JvmUtils.jvmVendorVersion
+
+      println(version)
+      assert(version.nonEmpty)
+    }
+  }
+
+  "cpuArchitecture" should {
+    "return the CPU architecture" in {
+      val architecture = JvmUtils.cpuArchitecture
+
+      println(architecture)
+      assert(architecture.nonEmpty)
+    }
+  }
 }
