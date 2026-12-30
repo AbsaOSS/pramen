@@ -45,7 +45,7 @@ import za.co.absa.pramen.core.state.{PipelineState, WorkerStatusManager}
 import za.co.absa.pramen.core.utils.Emoji._
 import za.co.absa.pramen.core.utils.SparkUtils._
 import za.co.absa.pramen.core.utils.hive.HiveHelper
-import za.co.absa.pramen.core.utils.{ConfigUtils, SparkUtils, ThreadUtils, TimeUtils}
+import za.co.absa.pramen.core.utils.{ConfigUtils, SparkUtils, StringUtils, ThreadUtils, TimeUtils}
 
 import java.sql.Date
 import java.time.{Instant, LocalDate}
@@ -697,6 +697,7 @@ abstract class TaskRunnerBase(conf: Config,
     }
 
     val taskStr = if (isLazy) {
+      pipelineState.registerFinishedLazyTask()
       "Requested lazy task"
     } else {
       "Task"
@@ -711,13 +712,17 @@ abstract class TaskRunnerBase(conf: Config,
       case None => ""
     }
 
+    val progressBar = if (isLazy && pipelineState.getTotalNumberOfJobs > 0) {
+      StringUtils.renderProgressBar(pipelineState.getNumberOfFinishedJobs.toDouble / pipelineState.getTotalNumberOfJobs.toDouble, 20)
+    } else ""
+
     result.runStatus match {
       case _: RunStatus.Succeeded =>
-        log.info(s"$SUCCESS $taskStr '${result.taskDef.name}'$infoDateMsg has SUCCEEDED.$elapsedTimeStr")
+        log.info(s"$SUCCESS $taskStr '${result.taskDef.name}'$infoDateMsg has SUCCEEDED.$elapsedTimeStr $progressBar")
       case RunStatus.ValidationFailed(ex) =>
-        log.error(s"$FAILURE $taskStr '${result.taskDef.name}'$infoDateMsg has FAILED VALIDATION.$elapsedTimeStr", ex)
+        log.error(s"$FAILURE $taskStr '${result.taskDef.name}'$infoDateMsg has FAILED VALIDATION.$elapsedTimeStr $progressBar", ex)
       case RunStatus.Failed(ex) =>
-        log.error(s"$FAILURE $taskStr '${result.taskDef.name}'$infoDateMsg has FAILED.$elapsedTimeStr", ex)
+        log.error(s"$FAILURE $taskStr '${result.taskDef.name}'$infoDateMsg has FAILED.$elapsedTimeStr $progressBar", ex)
       case RunStatus.MissingDependencies(_, tables) =>
         log.error(s"$emoji $taskStr '${result.taskDef.name}'$infoDateMsg has MISSING TABLES: ${tables.mkString(", ")}")
       case RunStatus.FailedDependencies(_, deps) =>
