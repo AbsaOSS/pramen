@@ -189,8 +189,8 @@ class PramenDb(val jdbcConfig: JdbcConfig,
         ).execute()
     } catch {
       case NonFatal(ex) =>
-        val msg = Option(ex.getMessage).getOrElse("")
-        if (msg.contains("already exists") || msg.contains("duplicate"))
+        val msg = Option(ex.getMessage).map(_.toLowerCase).getOrElse("")
+        if (msg.contains("already exists") || msg.contains("duplicate") || msg.contains("must be unique"))
           log.error(s"Attempt to create column '$table.$columnName' that already exists", ex)
         else
           throw new RuntimeException(s"Unable to add column: '$columnName $columnType' to table: '$table 'for the url: $activeUrl", ex)
