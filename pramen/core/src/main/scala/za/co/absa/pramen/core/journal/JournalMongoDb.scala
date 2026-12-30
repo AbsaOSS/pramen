@@ -56,7 +56,6 @@ class JournalMongoDb(mongoDbConnection: MongoDbConnection) extends Journal {
   }
 
   override def getEntries(from: Instant, to: Instant): Seq[TaskCompleted] = {
-
     val instant0 = if (to.isBefore(from)) to else from
     val instant1 = if (to.isBefore(from)) from else to
 

@@ -42,5 +42,8 @@ case class Execution(
                       numberOfTasksCompleted: Option[Long],
                       numberOfRecordsIngested: Option[Long],
                       maxNumberOfColumns: Option[Long],
+                      jvmVersion: Option[String],
+                      sparkVersion: Option[String],
+                      cpuArchitecture: Option[String],
                       additionalOptions: Option[String]
                     )
