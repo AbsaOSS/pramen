@@ -108,7 +108,9 @@ object Versions {
   def getKafkaClientsDependency(sparkVersion: String): ModuleID = {
     val kafkaClientsVersion = sparkVersion match {
       case version if version.startsWith("2.4.") => "2.5.1"
-      case _ => "3.9.0"
+      case version if version.startsWith("3.") => "3.9.2"
+      case version if version.startsWith("4.1.") => "3.9.2"
+      case _ => "4.3.2"
     }
 
     println(s"Using 'kafka-clients' version $kafkaClientsVersion")

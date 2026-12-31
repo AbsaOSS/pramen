@@ -237,11 +237,11 @@
                 <version>${spark.version}</version>
             </dependency>
 
-            <!-- Kafka clients (https://mvnrepository.com/artifact/org.apache.kafka/kafka-clients/2.5.1) -->
+            <!-- Kafka clients (https://mvnrepository.com/artifact/org.apache.kafka/kafka-clients/4.2.2) -->
             <dependency>
                 <groupId>org.apache.kafka</groupId>
                 <artifactId>kafka-clients</artifactId>
-                <version>4.2.0</version>
+                <version>4.3.2</version>
                 <exclusions>
                     <!-- Exclude SLF4J v1 -->
                     <exclusion>
